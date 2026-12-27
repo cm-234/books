@@ -43,7 +43,7 @@ nav button{min-height:46px;border:0;border-radius:23px;background:none;font-weig
 /* main page */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}.top h1{font-size:42px}
 #badge{flex:none;width:78px;height:78px;border:4px solid #fff;border-radius:50%;background:var(--peach);box-shadow:0 3px 7px #3b245440;transform:rotate(6deg);display:grid;place-content:center;text-align:center;font:600 13px/1.15 Outfit;padding:0}#badge b{display:block;font-size:27px;line-height:.95;font-weight:600}
-.now{display:flex;gap:18px;align-items:center;padding-top:26px}.now>div{display:grid;gap:4px;justify-items:start}.now .btn{margin-top:6px}
+.now{display:flex;gap:18px;align-items:center;padding-top:26px}.now>div{display:grid;gap:4px;justify-items:start}.now .btn{margin-top:6px}.now>.open{flex:none}.now>div{flex:1}
 .open{border:0;background:none;padding:0;text-align:left;display:block}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px;justify-items:center}
 .row3 .open{display:grid;gap:9px;justify-items:center;align-content:start;width:100%}
@@ -106,7 +106,7 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
     <fieldset class="seg" id="status"><legend class="lab" style="padding:0">Status</legend></fieldset>
     <div><div class="g"><div><div class="dl"><label for="started">Started</label><button type="button" data-clear="started">Clear</button></div><input type="date" id="started"></div><div id="finBox"><div class="dl"><label for="finished">Finished</label><button type="button" data-clear="finished">Clear</button></div><input type="date" id="finished"></div></div><p id="days" class="soft" style="margin-top:8px"></p></div>
     <div class="card" id="rev" style="display:grid;gap:12px"><h2 id="rTxt"></h2><div class="rate"><button type="button" id="less" aria-label="Quarter star less">−</button><div><span class="stars" id="rSt" aria-hidden="true"></span><input type="range" id="rating" min="0" max="5" step="0.25" aria-label="Star rating"></div><button type="button" id="plus" aria-label="Quarter star more">+</button></div><div><label for="review">Quick review</label><textarea id="review" rows="4"></textarea></div></div>
-    <div class="blk" style="background:var(--sky)"><h2>Your copy</h2><div class="g"><div><label for="format">Format</label><select id="format"></select></div><div><label for="source">Got it from</label><select id="source"></select></div><div><label for="reread">Reread?</label><select id="reread"></select></div><div id="recBox"><label for="recommend">Would recommend?</label><select id="recommend"></select></div><div class="all"><label for="recBy">Recommended by</label><select id="recBy"></select><input id="recNew" aria-label="Name of who recommended it" placeholder="Type the name" style="margin-top:8px" hidden></div></div></div>
+    <div class="blk" style="background:var(--sky)"><h2>Your copy</h2><div class="g"><div><label for="format">Format</label><select id="format"></select></div><div><label for="source">Got it from</label><select id="source"></select></div><div><label for="reread">Reread?</label><select id="reread"></select></div><div id="recBox"><label for="recommend">Would recommend?</label><select id="recommend"></select></div></div><label class="sw" for="hasRec">Recommended by someone?<input type="checkbox" role="switch" id="hasRec"></label><div id="recBox2" class="stack" style="gap:8px" hidden><select id="recBy" aria-label="Recommended by"></select><input id="recNew" aria-label="Name of who recommended it" placeholder="Type the name" hidden></div></div>
     <div class="blk" style="background:var(--sage)"><h2>Book details</h2><div class="g"><div class="all"><label for="genre">Genre</label><select id="genre"></select></div><div><label for="fiction">Type</label><select id="fiction"></select></div><div><label for="subgenre">Subgenre</label><input id="subgenre"></div><div><label for="publisher">Publisher</label><input id="publisher"></div><div><label for="pages">Pages</label><input id="pages" inputmode="numeric"></div><div><label for="pubDate">This edition</label><input id="pubDate" placeholder="Date or year"></div><div><label for="origYear">First published</label><input id="origYear" inputmode="numeric" placeholder="Year"></div></div>
       <label class="sw" for="inSeries">Part of a series?<input type="checkbox" role="switch" id="inSeries"></label>
       <div id="serBox" class="stack" hidden><div class="g" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><label for="series">Series</label><input id="series" autocomplete="off"></div><div><label for="seriesNo">Number</label><input id="seriesNo" inputmode="decimal"></div></div><div class="chips" id="serChips"></div></div></div>
@@ -256,7 +256,7 @@ function openForm(b,to,note){
   if(to){b.status=to;if(!b.finished)b.finished=today()}
   cur={id:b.id,created:b.created,cover:b.cover||'',lock:b.lock||[]};
   TEXT.forEach(k=>$(k).value=b[k]??'');for(const k in LISTS)opts(k,LISTS[k],b[k]||'');
-  opts('recBy',seen('recBy'),b.recBy||'','Nobody');$('recBy').insertAdjacentHTML('beforeend',`<option value="${NEW}">Add a new name</option>`);$('recNew').hidden=true;$('recNew').value='';if(b.recNew!=null){$('recBy').value=NEW;$('recNew').hidden=false;$('recNew').value=b.recNew}
+  opts('recBy',seen('recBy'),b.recBy||'','Choose a name');$('recBy').insertAdjacentHTML('beforeend',`<option value="${NEW}">Add a new name</option>`);$('recNew').value=b.recNew||'';if(b.recNew!=null)$('recBy').value=NEW;$('hasRec').checked=b.hasRec??!!b.recBy;
   $('inSeries').checked=b.inSeries??!!b.series;setStatus(b.status);rating=b.rating??null;
   $('ferr').textContent=note||'';$('ferr').className=note?'soft':'err';if(note)$('bf').prepend($('ferr'));else $('bf').insertBefore($('ferr'),$('cancel').parentNode);
   $('del').hidden=isNew;$('del').textContent='Delete this book';$('save').disabled=false;
@@ -266,6 +266,7 @@ function drawLock(){const L=cur.lock,on=L.length>0;$('locked').hidden=!on;$('typ
   if(on)$('locked').innerHTML=cover({title:$('title').value,cover:cur.cover},78,-3)+`<div>${L.map(k=>`<div class="lk">${k==='title'?`<h3>${esc($(k).value)}</h3>`:`<span>${k==='isbn'?'ISBN ':''}${esc($(k).value)}</span>`}${LOCK}</div>`).join('')}<button type="button" class="txt" id="unlock" style="justify-self:start;font-size:14px;padding:0">Something wrong? Unlock</button></div>`}
 $('locked').onclick=e=>{if(e.target.id==='unlock'){cur.lock=[];drawLock();$('title').focus();draft()}};
 function sync(){const s=getStatus(),r=s==='Reading';$('finBox').hidden=$('rev').hidden=$('recBox').hidden=r;$('serBox').hidden=!$('inSeries').checked;
+  const names=$('recBy').options.length>2;$('recBox2').hidden=!$('hasRec').checked;if(!names)$('recBy').value=NEW;$('recBy').hidden=!names;$('recNew').hidden=$('recBy').value!==NEW;
   const n=r?0:span($('started').value,$('finished').value);$('days').textContent=n?plural(n,'day')+', counting the first and last day':'';$('days').hidden=!n;
   $('rTxt').textContent=rating==null?'Not rated yet':rating+(rating===1?' star':' stars');$('rSt').innerHTML=starSvg(rating??0,46);$('rating').value=rating??0;
   const v=$('series').value.trim().toLowerCase();$('serChips').innerHTML=seen('series').filter(x=>x.toLowerCase()!==v&&(!v||x.toLowerCase().includes(v))).slice(0,6).map(x=>`<button type="button">${esc(x)}</button>`).join('')}
@@ -273,10 +274,10 @@ $('status').onchange=()=>{if(getStatus()==='Reading')$('finished').value='';else
 $('rating').oninput=()=>{rating=+$('rating').value;sync()};
 $('less').onclick=()=>{rating=!rating?null:rating-.25;sync();draft()};$('plus').onclick=()=>{rating=Math.min(5,(rating??0)+.25);sync();draft()};
 $('serChips').onclick=e=>{if(e.target.tagName==='BUTTON'){$('series').value=e.target.textContent;sync();draft();$('seriesNo').focus()}};
-$('recBy').onchange=()=>{const n=$('recBy').value===NEW;$('recNew').hidden=!n;if(n)$('recNew').focus()};
+$('recBy').onchange=()=>{sync();if($('recBy').value===NEW)$('recNew').focus()};$('hasRec').onchange=()=>{sync();if($('hasRec').checked&&$('recBy').value===NEW)$('recNew').focus()};
 document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{$(b.dataset.clear).value='';sync();draft()});
 ['started','finished','inSeries','series'].forEach(i=>{$(i).addEventListener('input',sync);$(i).addEventListener('change',sync)});
-function readForm(){const b={...cur,rating,status:getStatus()};TEXT.forEach(k=>b[k]=$(k).value.trim());for(const k in LISTS)b[k]=$(k).value;b.recBy=$('recBy').value===NEW?'':$('recBy').value;b.recNew=$('recBy').value===NEW?$('recNew').value.trim():null;b.inSeries=$('inSeries').checked;return b}
+function readForm(){const b={...cur,rating,status:getStatus()};TEXT.forEach(k=>b[k]=$(k).value.trim());for(const k in LISTS)b[k]=$(k).value;b.recBy=$('recBy').value===NEW?'':$('recBy').value;b.recNew=$('recBy').value===NEW?$('recNew').value.trim():null;b.inSeries=$('inSeries').checked;b.hasRec=$('hasRec').checked;return b}
 /* keeps a half-finished form if the phone closes the page */
 const draft=()=>{if(page==='form')try{LS.set('draft.v1',readForm())}catch{}},dropDraft=()=>{LS.del('draft.v1')};
 $('bf').addEventListener('input',draft);$('bf').addEventListener('change',draft);
@@ -285,7 +286,7 @@ $('cancel').onclick=()=>{const p=cur.id?(books.find(b=>b.id===cur.id)?.status===
 $('bf').onsubmit=async e=>{e.preventDefault();const b=readForm(),bad=(m,i)=>{$('ferr').className='err';$('bf').insertBefore($('ferr'),$('cancel').parentNode);$('ferr').textContent=m;if(i)$(i).focus()};
   if(!b.title)return bad('Add a title first.','title');
   if(b.started&&b.finished&&b.finished<b.started)return bad('The finish date is before the start date.');
-  if(b.recNew)b.recBy=b.recNew;delete b.recNew;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
+  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.recNew;delete b.hasRec;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
   if(b.status==='Reading'){b.finished='';b.rating=null;b.review=b.recommend=''}
   b.id=b.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);b.created=b.created||Date.now();
   $('save').disabled=true;try{await store.put(b);books=await store.all();$('q2').value='';$('hits').innerHTML='';$('msg').textContent='';$('more').hidden=true;$('hand').textContent='Enter by hand';hits=[];pick=null;if(b.status!=='Reading')libYear=(b.finished||'').slice(0,4)||'none';leave(b.status==='Reading'?'main':'lib')}
@@ -309,6 +310,7 @@ $('years').onclick=e=>{if(e.target.dataset.y){libYear=e.target.dataset.y;drawLib
 $('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;try{LS.set('view',view)}catch{}drawLib()}};
 
 /* ---------- start ---------- */
+try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* asks the browser not to clear saved books */
 (async()=>{try{books=await store.all()}catch{}try{history.replaceState({p:'main'},'')}catch{}show('main',false);const d=LS.get('draft.v1');if(d&&d.status&&(!d.id||books.some(b=>b.id===d.id)))openForm(d)})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page==='main')drawMain()});
 }
