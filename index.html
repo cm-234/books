@@ -36,6 +36,7 @@ select{padding-right:32px;text-overflow:ellipsis;background:#fff url("data:image
 .cov b{position:absolute;inset:0;padding:10% 6%;font-size:calc(var(--w,80px)*.135);line-height:1.15;text-align:center;overflow:hidden;overflow-wrap:anywhere}
 .cov img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .stars{display:inline-flex;gap:2px}.stars svg{display:block}
+.now,.li,.hit{overflow-wrap:anywhere}
 .err{color:var(--bad);font-weight:600}.soft{color:#5d4b77}
 nav{position:fixed;inset:auto 0 0;background:#fff;box-shadow:0 -3px 12px #3b245422;padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}
 nav div{max-width:480px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -73,6 +74,7 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
 <main>
 <section class="page" id="p-main">
   <div class="top"><h1>My books</h1><button type="button" id="badge" aria-label="Open your library"></button></div>
+  <button type="button" class="card" id="strip" data-set hidden style="border:0;text-align:left;font-weight:600;padding:13px 16px"></button>
   <div class="list" id="now" style="gap:28px"></div>
   <form class="card" id="f1" style="background:var(--butter);gap:10px"><label for="q1" style="font:600 22px/1.15 Outfit;margin:0">What are you reading?</label><div class="find"><input id="q1" placeholder="Type a title" autocomplete="off" enterkeyhint="search"><button class="btn go">Find it</button></div></form>
   <div id="recent" class="stack" hidden><h2>Just finished</h2><div class="row3" id="last3"></div></div>
@@ -120,7 +122,21 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
   <div class="chips" id="years"></div>
   <div class="chips" id="views"><button type="button" data-v="covers">Covers</button><button type="button" data-v="list">List</button></div>
   <div id="shelf" class="stack" style="gap:20px"></div>
-  <p class="soft">Test version. Books are saved only in this browser until your Google Sheet is connected.</p>
+  <div class="stack" style="gap:6px"><p class="soft" id="where"></p><button type="button" class="txt" data-set style="justify-self:start;padding:0">Google Sheet settings</button></div>
+</section>
+<section class="page" id="p-set" hidden>
+  <h1>Your Google Sheet</h1>
+  <p id="setState" role="status" style="font-weight:700"></p>
+  <form class="card" id="setForm" novalidate style="display:grid;gap:14px">
+    <div><label for="shUrl">Web app address</label><input id="shUrl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/…/exec"></div>
+    <div><label for="shPw">Script password</label><input id="shPw" type="password" autocomplete="off"></div>
+    <p class="soft">Both are kept only on this device.</p>
+    <p id="setErr" class="err" role="alert"></p>
+    <button class="btn go" id="setGo">Connect</button>
+    <button type="button" class="btn" id="setFresh" hidden>Connect and start fresh</button>
+  </form>
+  <button type="button" class="btn" id="setNow" hidden>Update from the Sheet now</button>
+  <button type="button" class="txt err" id="setOff" hidden>Disconnect this device</button>
 </section>
 </main>
 <nav><div><button type="button" data-go="main">Main</button><button type="button" data-go="find">Add</button><button type="button" data-go="lib">Library</button></div></nav>
@@ -155,12 +171,46 @@ let sid=0;const STAR='M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.
 const starSvg=(r,s)=>[0,1,2,3,4].map(i=>{const f=Math.max(0,Math.min(1,r-i)),id='s'+(++sid);return`<svg viewBox="0 0 24 24" width="${s}" height="${s}"><clipPath id="${id}"><rect width="${24*f}" height="24"/></clipPath><path d="${STAR}" fill="var(--off)"/><path d="${STAR}" fill="var(--gold)" clip-path="url(#${id})"/></svg>`}).join('');
 const stars=(r,s)=>r==null?'':`<span class="stars" role="img" aria-label="${+r} out of 5 stars">${starSvg(+r,s)}</span>`;
 
-/* ---------- storage: this block is what the Google Sheet will replace ---------- */
+/* ---------- storage ----------
+   Every change is kept on this device first, then sent to the Google Sheet.
+   If there is no signal, it waits in the "pending" list and goes later. */
+const tidy=b=>{const o={};for(const k in b)o[k]=b[k];
+  TEXT.concat(Object.keys(LISTS),'recBy','cover','id','status').forEach(k=>o[k]=o[k]==null?'':String(o[k]));
+  o.rating=o.rating===''||o.rating==null||!isFinite(o.rating)?null:Math.max(0,Math.min(5,+o.rating));
+  o.lock=Array.isArray(o.lock)?o.lock:String(o.lock||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!STATUS.includes(o.status))o.status=o.finished?'Finished':'Reading';
+  for(const k of['started','finished'])if(!/^\d{4}-\d\d-\d\d$/.test(o[k]))o[k]='';
+  o.created=o.created||parseInt(o.id.slice(0,8),36)||0;delete o.days;return o};
+const cfg=()=>LS.get('sheet.v1'),pend=()=>LS.get('pending.v1')||[];
+let trouble='',chain=Promise.resolve(),fetched=false;
+async function call(c,msg){
+  const ab=new AbortController,t=setTimeout(()=>ab.abort(),40000);let r;
+  try{r=await fetch(c.url,{method:'POST',body:JSON.stringify({password:c.pw,...msg}),signal:ab.signal});r=await r.json()}
+  catch{throw Object.assign(new Error('net'),{why:navigator.onLine===false?'offline':'reach'})}finally{clearTimeout(t)}
+  if(!r||!r.ok)throw Object.assign(new Error('sheet'),{why:r?.error||'script',detail:r?.detail});return r}
+const row=b=>({...b,days:span(b.started,b.finished)||'',rating:b.rating??'',lock:(b.lock||[]).join(',')});
+const overlay=(l,ops)=>{for(const o of ops){l=l.filter(x=>x.id!==o.id);if(o.book)l.push(o.book)}return l};
+/* sends what is waiting, then reads the Sheet; runs one at a time */
+function sync2(){return chain=chain.then(async()=>{const c=cfg();if(!c)return;
+  try{let p;while((p=pend()).length){const o=p[0];await call(c,o.book?{action:'save',book:row(o.book)}:{action:'delete',id:o.id});
+      LS.set('pending.v1',pend().filter(x=>x.n!==o.n))}
+    const r=await call(c,{action:'list'});if(cfg()?.url!==c.url)return;
+    books=overlay(r.books.map(tidy),pend());LS.set('books.v1',books);fetched=true;trouble=''}
+  catch(e){trouble=e.why||'script'}
+  redraw()})}
+const redraw=()=>{note();if(page==='main')drawMain();if(page==='lib')drawLib();if(page==='set')drawSet()};
+let opNo=Date.now();
 const store={
-  async all(){return LS.get('books.v1')||[]},
-  async put(b){const l=await this.all(),i=l.findIndex(x=>x.id===b.id);i<0?l.push(b):l[i]=b;LS.set('books.v1',l)},
-  async del(id){LS.set('books.v1',(await this.all()).filter(x=>x.id!==id))}
+  async all(){return (LS.get('books.v1')||[]).map(tidy)},
+  async change(op){const l=overlay(await this.all(),[op]);if(cfg())LS.set('pending.v1',[...pend().filter(x=>x.id!==op.id),{...op,n:++opNo}]);LS.set('books.v1',l);if(cfg())sync2()},
+  put(b){b=tidy(b);return this.change({id:b.id,book:b})},
+  del(id){return this.change({id})}
 };
+const WHY={offline:'You’re offline.',reach:'The app couldn’t reach your Sheet.',password:'Your Sheet didn’t accept the password.',busy:'Your Sheet is busy.',script:'Your Sheet’s script had a problem.'};
+function note(){const n=pend().length,c=cfg();let m='';
+  if(!c)m='Your Google Sheet isn’t connected yet. Tap to connect it.';else if(trouble)m=`${WHY[trouble]||WHY.script} ${n?plural(n,'change')+(n===1?' is':' are')+' saved here and will be sent later.':trouble==='password'?'Tap to fix it.':'You’re seeing the last copy saved here.'}`;
+  $('strip').hidden=!m;$('strip').textContent=m;
+  $('where').textContent=!c?'Books are saved only in this browser until your Google Sheet is connected.':n?plural(n,'change')+' waiting to go to your Google Sheet.':trouble?m:fetched?'Everything is saved in your Google Sheet.':'Checking your Google Sheet…'}
 let books=[];
 
 /* ---------- lookups: Open Library first, Google Books as the backup ---------- */
@@ -195,8 +245,8 @@ async function search(q,page,signal){
     return{list:arr(r.items).map(fromGoogle).filter(b=>b.title),more:false}}catch(e){if(signal?.aborted||fail)throw e;return{list:[],more:false}}}
 
 /* ---------- moving between pages ---------- */
-const PAGES=['main','find','sure','copy','form','lib'];let page='main';
-function show(p,push=true){page=p;PAGES.forEach(x=>$('p-'+x).hidden=x!==p);const on=p==='main'||p==='lib'?p:p==='form'&&cur?.id?'':'find';document.querySelectorAll('[data-go]').forEach(b=>b.dataset.go===on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p==='main')drawMain();if(p==='lib')drawLib();if(push)try{history.pushState({p},'')}catch{}scrollTo(0,0)}
+const PAGES=['main','find','sure','copy','form','lib','set'];let page='main';
+function show(p,push=true){page=p;PAGES.forEach(x=>$('p-'+x).hidden=x!==p);const on=p==='main'||p==='lib'?p:p==='set'?'':p==='form'&&cur?.id?'':'find';document.querySelectorAll('[data-go]').forEach(b=>b.dataset.go===on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));note();if(p==='main')drawMain();if(p==='lib')drawLib();if(p==='set')drawSet();if(push)try{history.pushState({p},'')}catch{}scrollTo(0,0)}
 addEventListener('popstate',e=>{let p=e.state?.p||'main';if(p==='sure'&&!pick||p==='copy'&&!copies.length)p='find';if(p==='form'&&!cur)p='main';show(p,false)});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(page==='form')dropDraft();show(b.dataset.go)});
 
@@ -309,10 +359,30 @@ function drawLib(){
 $('years').onclick=e=>{if(e.target.dataset.y){libYear=e.target.dataset.y;drawLib()}};
 $('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;try{LS.set('view',view)}catch{}drawLib()}};
 
+/* ---------- Google Sheet settings ---------- */
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>show('set'));
+function drawSet(){const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
+  $('setGo').textContent=c?'Save changes':n?`Connect and send my ${plural(n,'book')}`:'Connect';$('setFresh').hidden=!!c||!n;
+  $('setNow').hidden=$('setOff').hidden=!c;$('setOff').textContent='Disconnect this device';if(c&&!$('shUrl').value){$('shUrl').value=c.url;$('shPw').value=c.pw}}
+async function connect(fresh){
+  const url=$('shUrl').value.trim(),pw=$('shPw').value,er=m=>$('setErr').textContent=m,had=cfg();er('');
+  if(!/^https:\/\/script\.google\.com\/(a\/)?macros\/.+\/exec$/.test(url))return er('That isn’t the right address. It starts with https://script.google.com/macros/ and ends with /exec.');
+  if(!pw)return er('Type the password from your script.');
+  $('setGo').disabled=$('setFresh').disabled=true;$('setState').textContent='Connecting…';
+  try{await call({url,pw},{action:'list'});
+    if(!had){if(fresh){books=[];LS.set('books.v1',[])}LS.set('pending.v1',books.map(b=>({id:b.id,book:b,n:++opNo})))}
+    LS.set('sheet.v1',{url,pw});trouble='';await sync2();if(!trouble&&!had)show('main')}
+  catch(e){er({password:'Your Sheet didn’t accept that password. Check it against the one in your script.',offline:'You’re offline. Try again when you have a signal.',reach:'The app couldn’t reach your Sheet. In your script’s deployment, check that “Who has access” is set to Anyone.'}[e.why]||'Your script had a problem'+(e.detail?': '+e.detail:'.'))}
+  $('setGo').disabled=$('setFresh').disabled=false;drawSet()}
+$('setForm').onsubmit=e=>{e.preventDefault();connect(false)};$('setFresh').onclick=()=>connect(true);
+$('setNow').onclick=()=>{$('setState').textContent='Updating…';sync2()};
+$('setOff').onclick=()=>{const n=pend().length;if(!/^Tap again/.test($('setOff').textContent)){$('setOff').textContent=n?`Tap again to disconnect and lose ${plural(n,'unsent change')}`:'Tap again. Your Sheet keeps every book.';return}
+  ['sheet.v1','pending.v1','books.v1','draft.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
+
 /* ---------- start ---------- */
 try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* asks the browser not to clear saved books */
-(async()=>{try{books=await store.all()}catch{}try{history.replaceState({p:'main'},'')}catch{}show('main',false);const d=LS.get('draft.v1');if(d&&d.status&&(!d.id||books.some(b=>b.id===d.id)))openForm(d)})();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page==='main')drawMain()});
+(async()=>{try{books=await store.all()}catch{}try{history.replaceState({p:'main'},'')}catch{}show('main',false);const d=LS.get('draft.v1');if(d&&d.status&&(!d.id||books.some(b=>b.id===d.id)))openForm(d);sync2()})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(page==='main')drawMain();sync2()}});addEventListener('online',()=>sync2());
 }
 </script>
 </body>
