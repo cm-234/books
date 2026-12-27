@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f1edff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My books">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
 <title>My books</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
@@ -51,6 +56,7 @@ nav button{min-height:46px;border:0;border-radius:23px;background:none;font-weig
 /* results */
 .hit{width:100%;border:0;text-align:left;display:flex;gap:16px;align-items:center;padding:13px 14px}.hit>span:last-child{display:grid;gap:3px}.list{display:grid;gap:14px}
 .sure{display:grid;gap:12px;justify-items:center;text-align:center;padding:30px 18px 22px}.sure h2{font-size:28px;margin-top:6px;overflow-wrap:anywhere}.stack{display:grid;gap:12px}
+#cam{position:relative;aspect-ratio:4/3;background:#1d1430;border:5px solid #fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 12px #3b245440}#cam video{width:100%;height:100%;object-fit:cover;display:block}#aim{position:absolute;inset:27% 8%;border:3px solid #ffd36b;border-radius:12px;box-shadow:0 0 0 999px #1d143066}
 /* form */
 form.page,form{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 label,.lab{display:block;font-weight:700;margin-bottom:5px}
@@ -78,16 +84,24 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
   <div class="top"><h1>My books</h1><button type="button" id="badge" aria-label="Open your library"></button></div>
   <button type="button" class="card" id="strip" data-set hidden style="border:0;text-align:left;font-weight:600;padding:13px 16px"></button>
   <div class="list" id="now" style="gap:28px"></div>
-  <form class="card" id="f1" style="background:var(--butter);gap:10px"><label for="q1" style="font:600 22px/1.15 Outfit;margin:0">What are you reading?</label><div class="find"><input id="q1" placeholder="Type a title" autocomplete="off" enterkeyhint="search"><button class="btn go">Find it</button></div></form>
+  <form class="card" id="f1" style="background:var(--butter);gap:10px"><label for="q1" style="font:600 22px/1.15 Outfit;margin:0">What are you reading?</label><div class="find"><input id="q1" placeholder="Type a title" autocomplete="off" enterkeyhint="search"><button class="btn go">Find it</button></div><button type="button" class="btn" data-scan style="display:flex;align-items:center;justify-content:center;gap:9px"><svg viewBox="0 0 24 18" width="24" height="18" aria-hidden="true"><path d="M2 1v16M6 1v16M9 1v16M13 1v16M15.500 1v16M19 1v16M22 1v16" stroke="currentColor" stroke-width="1.700"/></svg>Scan the barcode</button></form>
   <div id="recent" class="stack" hidden><h2>Just finished</h2><div class="row3" id="last3"></div></div>
 </section>
 <section class="page" id="p-find" hidden>
   <h1>Find your book</h1>
   <form class="find" id="f2" style="display:flex"><input id="q2" aria-label="Title or ISBN" placeholder="Title or ISBN" autocomplete="off" enterkeyhint="search"><button class="btn go">Find it</button></form>
+  <button type="button" class="btn" data-scan style="display:flex;align-items:center;justify-content:center;gap:9px"><svg viewBox="0 0 24 18" width="24" height="18" aria-hidden="true"><path d="M2 1v16M6 1v16M9 1v16M13 1v16M15.500 1v16M19 1v16M22 1v16" stroke="currentColor" stroke-width="1.700"/></svg>Scan the barcode</button>
   <p id="msg" role="status" style="font-weight:700"></p>
   <div class="list" id="hits"></div>
   <button type="button" class="btn" id="more" hidden>Show more</button>
   <button type="button" class="btn" id="hand">Enter by hand</button>
+</section>
+<section class="page" id="p-scan" hidden>
+  <h1>Scan the barcode</h1>
+  <div id="cam"><video id="vid" playsinline muted autoplay></video><div id="aim" aria-hidden="true"></div></div>
+  <p id="scMsg" role="status" style="font-weight:700"></p>
+  <button type="button" class="btn" id="snap">Take a photo instead</button><input type="file" id="shot" accept="image/*" capture="environment" hidden>
+  <button type="button" class="btn" id="scStop">Cancel</button>
 </section>
 <section class="page" id="p-sure" hidden>
   <h1 style="text-align:center">Is this the book you’re reading?</h1>
@@ -107,6 +121,7 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
   <form id="bf" novalidate>
     <div class="card tape t-peach head" id="locked"></div>
     <div class="card" id="typed" style="display:grid;gap:14px"><div><label for="title">Title</label><input id="title"></div><div><label for="author">Author</label><input id="author"></div><div><label for="isbn">ISBN</label><input id="isbn" autocomplete="off"></div></div>
+    <div class="card" id="covRow" style="display:flex;gap:16px;align-items:center;padding:14px 16px"><div id="covPic"></div><div class="stack" style="flex:1;gap:6px;justify-items:start"><p id="covMsg" role="status"></p><button type="button" class="btn" id="covGo"></button></div></div>
     <fieldset class="seg" id="status"><legend class="lab" style="padding:0">Status</legend></fieldset>
     <div><div class="g"><div><div class="dl"><label for="started">Started</label><button type="button" data-clear="started">Clear</button></div><input type="date" id="started"></div><div id="finBox"><div class="dl"><label for="finished">Finished</label><button type="button" data-clear="finished">Clear</button></div><input type="date" id="finished"></div></div><p id="days" class="soft" style="margin-top:8px"></p></div>
     <div class="card" id="rev" style="display:grid;gap:12px"><h2 id="rTxt"></h2><div class="rate"><button type="button" id="less" aria-label="Quarter star less">−</button><div><span class="stars" id="rSt" aria-hidden="true"></span><input type="range" id="rating" min="0" max="5" step="0.25" aria-label="Star rating"></div><button type="button" id="plus" aria-label="Quarter star more">+</button></div><div><label for="review">Quick review</label><textarea id="review" rows="4"></textarea></div></div>
@@ -297,9 +312,9 @@ async function search(q,page,signal){
   return{list,more}}
 
 /* ---------- moving between pages ---------- */
-const PAGES=['main','find','sure','copy','form','lib','set'];let page='main';
-function show(p,push=true){page=p;PAGES.forEach(x=>$('p-'+x).hidden=x!==p);const on=p==='main'||p==='lib'?p:p==='set'?'':p==='form'&&cur?.id?'':'find';document.querySelectorAll('[data-go]').forEach(b=>b.dataset.go===on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));note();if(p==='main')drawMain();if(p==='lib')drawLib();if(p==='set')drawSet();if(push)try{history.pushState({p},'')}catch{}scrollTo(0,0)}
-addEventListener('popstate',e=>{let p=e.state?.p||'main';if(p==='sure'&&!pick||p==='copy'&&!copies.length)p='find';if(p==='form'&&!cur)p='main';show(p,false)});
+const PAGES=['main','find','scan','sure','copy','form','lib','set'];let page='main';
+function show(p,push=true){if(p!=='scan')stopCam();page=p;PAGES.forEach(x=>$('p-'+x).hidden=x!==p);const on=p==='main'||p==='lib'?p:p==='set'?'':p==='form'&&cur?.id?'':'find';document.querySelectorAll('[data-go]').forEach(b=>b.dataset.go===on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));note();if(p==='main')drawMain();if(p==='lib')drawLib();if(p==='set')drawSet();if(push)try{history.pushState({p},'')}catch{}scrollTo(0,0)}
+addEventListener('popstate',e=>{let p=e.state?.p||'main';if(p==='scan')p='find';if(p==='sure'&&!pick||p==='copy'&&!copies.length)p='find';if(p==='form'&&!cur)p='main';show(p,false)});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(page==='form')dropDraft();show(b.dataset.go)});
 
 /* ---------- main page ---------- */
@@ -321,16 +336,52 @@ async function run(q,next){
   ctl?.abort();const me=ctl=new AbortController;if(!next){pg=1;hits=[];lastQ=q;$('hits').innerHTML=''}$('more').hidden=true;$('msg').className='';$('msg').textContent='Looking…';
   try{const r=await search(q,pg,me.signal);if(me!==ctl)return;hits=hits.concat(r.list);
     if(!hits.length){$('msg').textContent='';fromHand(q,missed==='nokey'?'No match in Open Library, so fill in what you know. For newer books, add a Google Books key in your Google Sheet settings.':missed?'No match in Open Library, and Google Books didn’t answer, so fill in what you know.':'No match found, so fill in what you know.');return}
-    $('msg').textContent=hits.length===1?'1 match. Is it yours?':'Which one is yours?';$('more').hidden=!r.more;$('hand').textContent='None of these, enter by hand';drawHits()}
+    $('msg').textContent=hits.length===1?'1 match. Is it yours?':'Which one is yours?';$('more').hidden=!r.more;$('hand').textContent='None of these, enter by hand';drawHits();if(isbnOf(q)&&hits.length===1&&page==='find')choose(hits[0])}
   catch{if(me!==ctl)return;if(next){pg--;$('more').hidden=false;$('msg').className='err';$('msg').textContent='Could not load more. Try again.'}
     else{$('msg').textContent='';fromHand(q,'The lookup isn’t working right now, so fill in what you know.')}}}
 function drawHits(){$('hits').innerHTML=hits.map((b,i)=>`<button type="button" class="card hit" data-hit="${i}">${cover(b,62,[-2,2,-1][i%3])}<span><h3>${esc(b.title)}</h3><span>${esc(b.author||'Author not listed')}</span><span>${b.origYear?'First published '+esc(b.origYear):b.pubDate?'Published '+esc(b.pubDate):''}</span></span></button>`).join('')}
 $('more').onclick=()=>{pg++;run(lastQ,true)};
-$('hits').onclick=e=>{const t=e.target.closest('[data-hit]');if(!t)return;pick=hits[t.dataset.hit];$('sure').innerHTML=`${cover(pick,164,-3).replace('-M.jpg','-L.jpg')}<h2>${esc(pick.title)}</h2><span>${[pick.author,pick.origYear?'First published '+pick.origYear:pick.pubDate?'Published '+pick.pubDate:'',pick.pages?pick.pages+' pages':'',pick.series?`${pick.series}${pick.seriesNo?', number '+pick.seriesNo:''}`:''].filter(Boolean).map(esc).join('<br>')}</span>`;show('sure')};
+$('hits').onclick=e=>{const t=e.target.closest('[data-hit]');if(t)choose(hits[t.dataset.hit])};
+function choose(b){pick=b;$('sure').innerHTML=`${cover(pick,164,-3).replace('-M.jpg','-L.jpg')}<h2>${esc(pick.title)}</h2><span>${[pick.author,pick.origYear?'First published '+pick.origYear:pick.pubDate?'Published '+pick.pubDate:'',pick.pages?pick.pages+' pages':'',pick.series?`${pick.series}${pick.seriesNo?', number '+pick.seriesNo:''}`:''].filter(Boolean).map(esc).join('<br>')}</span>`;show('sure')}
 $('back').onclick=()=>show('find');
 const fromHand=(q,note)=>{const n=isbnOf(q);openForm(n?{isbn:n}:{title:q},'',note)};
 $('hand').onclick=()=>{ctl?.abort();$('msg').textContent='';fromHand($('q2').value.trim())};
 $('hand2').onclick=()=>fromHand(pick&&!isbnOf(lastQ)?pick.title:lastQ);
+
+/* ---------- barcode scanner ----------
+   Reads the ISBN on this device. No picture is saved or sent anywhere. */
+let zx,stream=null,scanNo=0;
+const loadZx=()=>zx??=new Promise((ok,no)=>{const e=document.createElement('script');e.src='scanner.js';e.onload=()=>window.ZXing?ok(window.ZXing):no(new Error('lib'));e.onerror=()=>no(new Error('lib'));document.head.append(e)}).catch(e=>{zx=null;throw e});
+function stopCam(){scanNo++;stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null}
+function decode(Z,c){try{return new Z.MultiFormatReader().decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c))),new Map([[Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.UPC_A]],[Z.DecodeHintType.TRY_HARDER,true]])).getText()}catch{return''}}
+const isBook=t=>/^97[89]\d{10}$/.test(t),NOTBOOK='That’s a store barcode, not the ISBN. Look for one that starts with 978 or 979. On older paperbacks it can be inside the front cover.';
+function found(n){try{navigator.vibrate?.(60)}catch{}$('q2').value=n;show('find');run(n)}
+document.querySelectorAll('[data-scan]').forEach(b=>b.onclick=scan);
+async function scan(){
+  show('scan');const me=scanNo,on=()=>me===scanNo&&page==='scan';$('cam').hidden=false;$('scMsg').className='';$('scMsg').textContent='Starting the camera…';
+  let Z;try{Z=await loadZx()}catch{if(on()){$('cam').hidden=true;$('snap').hidden=true;$('scMsg').className='err';$('scMsg').textContent='The scanner didn’t load. Check that scanner.js is in your GitHub folder, or type the ISBN.'}return}
+  $('snap').hidden=false;if(!on())return;
+  try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('none');
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    if(!on())return s.getTracks().forEach(t=>t.stop());stream=s;$('vid').srcObject=s;await $('vid').play().catch(()=>{})}
+  catch(e){if(!on())return;$('cam').hidden=true;$('scMsg').className='err';$('scMsg').textContent=e?.name==='NotAllowedError'?'The camera is blocked. Allow it when your phone asks, or take a photo instead.':'The camera isn’t available here. Take a photo instead, or type the ISBN.';return}
+  $('scMsg').textContent='Hold the barcode on the back cover inside the box, about 6 inches away.';
+  const v=$('vid'),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let last='',turn=0,t0=Date.now();
+  while(on()){
+    if(v.videoWidth&&!v.paused){const wide=turn++%3!==2,vw=v.videoWidth,vh=v.videoHeight,w=wide?vw:Math.min(vw,vh)*.8,h=wide?vh*.6:Math.min(vw,vh)*.8,k=Math.min(1,(wide?1280:900)/w);
+      c.width=w*k;c.height=h*k;x.drawImage(v,(vw-w)/2,(vh-h)/2,w,h,0,0,c.width,c.height);const n=decode(Z,c);
+      if(n){if(isBook(n)){if(n===last)return found(n);last=n}else{$('scMsg').className='err';$('scMsg').textContent=NOTBOOK;t0=Date.now()}}
+      else if(Date.now()-t0>12000){t0=Date.now();$('scMsg').className='';$('scMsg').textContent='Not reading yet. Move back a little, avoid glare, or take a photo instead.'}}
+    await new Promise(f=>setTimeout(f,90))}}
+$('scStop').onclick=()=>show('find');$('snap').onclick=()=>$('shot').click();
+$('shot').onchange=async()=>{const f=$('shot').files[0];$('shot').value='';if(!f)return;$('scMsg').className='';$('scMsg').textContent='Reading the photo…';
+  const url=URL.createObjectURL(f),im=new Image;let n='',other='';
+  try{const Z=await loadZx();im.src=url;await im.decode();
+    out:for(const crop of[1,.6])for(const size of[1000,1800,600])for(const deg of[0,90,15,-15]){const w=im.naturalWidth*crop,h=im.naturalHeight*crop,k=Math.min(1,size/Math.max(w,h)),c=document.createElement('canvas'),q=deg===90;
+      c.width=(q?h:w)*k;c.height=(q?w:h)*k;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(im,(im.naturalWidth-w)/2,(im.naturalHeight-h)/2,w,h,-w*k/2,-h*k/2,w*k,h*k);
+      const t=decode(Z,c);if(isBook(t)){n=t;break out}if(t)other=t;await new Promise(f=>setTimeout(f))}}catch{}
+  URL.revokeObjectURL(url);if(page!=='scan')return;if(n)return found(n);$('scMsg').className='err';$('scMsg').textContent=other?NOTBOOK:'No barcode found in that photo. Fill the picture with the barcode and hold steady, or type the ISBN.'};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&page==='scan')show('find')});
 
 /* ---------- which copy ---------- */
 let copies=[],shown=0;
@@ -365,7 +416,7 @@ function openForm(b,to,note){
   $('ferr').textContent=note||'';$('ferr').className=note?'soft':'err';if(note)$('bf').prepend($('ferr'));else $('bf').insertBefore($('ferr'),$('cancel').parentNode);
   $('del').hidden=isNew;$('del').textContent='Delete this book';$('save').disabled=false;
   spice=+b.spice||0;for(const k in TAGS)tags[k]=[...(b[k]||[])];$('hasRom').checked=b.hasRom??!!(spice||Object.keys(TAGS).some(k=>tags[k].length));document.querySelectorAll('.own input').forEach(i=>i.value='');drawTags();
-  drawLock();sync();show('form');draft()}
+  drawLock();drawCov();sync();show('form');draft()}
 let spice=0;const tags={types:[],sport:[],tropes:[]};
 document.querySelectorAll('[data-tags]').forEach(d=>{const k=d.dataset.tags;d.insertAdjacentHTML('beforeend',`<div class="chips"></div><div class="own"><input aria-label="Add your own" placeholder="Add your own" maxlength="40" autocomplete="off"><button type="button">Add</button></div>`);
   const i=d.querySelector('input'),add=()=>{const v=i.value.replace(/[,\s]+/g,' ').trim();if(!v)return i.focus();const o=tagList(k).find(x=>x.toLowerCase()===v.toLowerCase())||v;if(!tags[k].includes(o))tags[k].push(o);i.value='';drawTags();draft()};
@@ -380,7 +431,23 @@ $('hasRom').onchange=drawTags;
 function drawLock(){const L=cur.lock,on=L.length>0;$('locked').hidden=!on;$('typed').hidden=on&&['title','author','isbn'].every(k=>L.includes(k));
   ['title','author','isbn'].forEach(k=>$(k).parentNode.hidden=L.includes(k));
   if(on)$('locked').innerHTML=cover({title:$('title').value,cover:cur.cover},78,-3)+`<div>${L.map(k=>`<div class="lk">${k==='title'?`<h3>${esc($(k).value)}</h3>`:`<span>${k==='isbn'?'ISBN ':''}${esc($(k).value)}</span>`}${LOCK}</div>`).join('')}<button type="button" class="txt" id="unlock" style="justify-self:start;font-size:14px;padding:0">Something wrong? Unlock</button></div>`}
-$('locked').onclick=e=>{if(e.target.id==='unlock'){cur.lock=[];drawLock();$('title').focus();draft()}};
+/* finds a cover for a book that was typed in by hand or came without one */
+function drawCov(msg){const has=!!cur.cover;$('covRow').hidden=has&&cur.lock.length>0&&!cur.newCov;$('covPic').innerHTML=cover({title:$('title').value,cover:cur.cover},62);$('covMsg').textContent=msg||(has?'':'No cover yet.');$('covMsg').hidden=!$('covMsg').textContent;$('covGo').textContent=has?'Remove this cover':'Find a cover';$('covGo').disabled=false}
+const loads=u=>new Promise(f=>{const i=new Image,t=setTimeout(()=>f(false),9000);i.onload=()=>{clearTimeout(t);f(i.naturalWidth>10)};i.onerror=()=>{clearTimeout(t);f(false)};i.src=u});
+async function findCover(n,title,author){
+  const last=same(author.split(',')[0]).split(' ').pop(),fits=b=>b.cover&&same(b.title).startsWith(same(title))&&(!last||same(b.author).includes(last)),tries=[];
+  if(n)tries.push(async()=>arr((await getJSON(OL+'/search.json?'+new URLSearchParams({isbn:n,fields:FIELDS,limit:1}))).docs).map(fromWork));
+  if(n&&gkey())tries.push(async()=>arr((await google('',{q:'isbn:'+n})).items).map(fromGoogle));
+  if(title&&gkey())tries.push(async()=>arr((await google('',{q:'intitle:"'+title.replace(/"/g,'')+'"'+(last?' inauthor:'+last:''),maxResults:10})).items).map(fromGoogle).filter(fits));
+  if(title)tries.push(async()=>arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title,fields:FIELDS,limit:10}))).docs).map(fromWork).filter(fits));
+  let ok=false;for(const t of tries){try{const l=await t();ok=true;for(const b of l)if(b.cover&&await loads(b.cover))return b.cover}catch{}}
+  if(!ok)throw new Error('net');return''}
+$('covGo').onclick=async()=>{const me=cur;if(cur.cover){cur.cover='';cur.newCov=true;drawLock();drawCov();return draft()}
+  const n=isbnOf($('isbn').value),t=$('title').value.trim();if(!n&&!t)return drawCov('Add a title or ISBN first.');
+  $('covGo').disabled=true;$('covMsg').hidden=false;$('covMsg').textContent='Looking for a cover…';
+  try{const u=await findCover(n,t,$('author').value.trim());if(cur!==me)return;if(u){cur.cover=u;cur.newCov=true}drawLock();drawCov(u?'Found one. Tap Save to keep it.':'No cover found. The title will show instead.');draft()}
+  catch{if(cur===me)drawCov('Couldn’t reach the book catalogs. Try again.')}};
+$('locked').onclick=e=>{if(e.target.id==='unlock'){cur.lock=[];drawLock();drawCov();$('title').focus();draft()}};
 function sync(){const s=getStatus(),r=s==='Reading';$('finBox').hidden=$('rev').hidden=$('recBox').hidden=r;$('serBox').hidden=!$('inSeries').checked;
   const names=$('recBy').options.length>2;$('recBox2').hidden=!$('hasRec').checked;if(!names)$('recBy').value=NEW;$('recBy').hidden=!names;$('recNew').hidden=$('recBy').value!==NEW;
   const n=r?0:span($('started').value,$('finished').value);$('days').textContent=n?plural(n,'day')+', counting the first and last day':'';$('days').hidden=!n;
@@ -402,7 +469,7 @@ $('cancel').onclick=()=>{const p=cur.id?(books.find(b=>b.id===cur.id)?.status===
 $('bf').onsubmit=async e=>{e.preventDefault();const b=readForm(),bad=(m,i)=>{$('ferr').className='err';$('bf').insertBefore($('ferr'),$('cancel').parentNode);$('ferr').textContent=m;if(i)$(i).focus()};
   if(!b.title)return bad('Add a title first.','title');
   if(b.started&&b.finished&&b.finished<b.started)return bad('The finish date is before the start date.');
-  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.recNew;delete b.hasRec;if(!b.hasRom){b.spice=0;for(const k in TAGS)b[k]=[]}if(!b.types.includes('Sports'))b.sport=[];delete b.hasRom;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
+  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.newCov;delete b.recNew;delete b.hasRec;if(!b.hasRom){b.spice=0;for(const k in TAGS)b[k]=[]}if(!b.types.includes('Sports'))b.sport=[];delete b.hasRom;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
   if(b.status==='Reading'){b.finished='';b.rating=null;b.review=b.recommend=''}
   b.id=b.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);b.created=b.created||Date.now();
   $('save').disabled=true;try{await store.put(b);books=await store.all();$('q2').value='';$('hits').innerHTML='';$('msg').textContent='';$('more').hidden=true;$('hand').textContent='Enter by hand';hits=[];pick=null;if(b.status!=='Reading')libYear=(b.finished||'').slice(0,4)||'none';leave(b.status==='Reading'?'main':'lib')}
