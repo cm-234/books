@@ -121,7 +121,8 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
   <form id="bf" novalidate>
     <div class="card tape t-peach head" id="locked"></div>
     <div class="card" id="typed" style="display:grid;gap:14px"><div><label for="title">Title</label><input id="title"></div><div><label for="author">Author</label><input id="author"></div><div><label for="isbn">ISBN</label><input id="isbn" autocomplete="off"></div></div>
-    <div class="card" id="covRow" style="display:flex;gap:16px;align-items:center;padding:14px 16px"><div id="covPic"></div><div class="stack" style="flex:1;gap:6px;justify-items:start"><p id="covMsg" role="status"></p><button type="button" class="btn" id="covGo"></button></div></div>
+    <div class="card" id="covRow" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:14px 16px"><div id="covPic"></div><div class="stack" style="flex:1;gap:6px;justify-items:start"><p id="covMsg" role="status"></p><button type="button" class="btn" id="covGo">Find a cover</button><button type="button" class="txt" id="covOff" style="min-height:36px;padding:0">Remove this cover</button></div>
+      <div id="covPick" class="stack" style="flex:1 0 100%;gap:14px" hidden><div class="row3" id="covAll"></div><div><label for="covUrl">Or paste a link to a picture</label><div class="find"><input id="covUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…"><button type="button" class="btn" id="covUse">Use it</button></div></div><button type="button" class="txt" id="covNo">None of these</button></div></div>
     <fieldset class="seg" id="status"><legend class="lab" style="padding:0">Status</legend></fieldset>
     <div><div class="g"><div><div class="dl"><label for="started">Started</label><button type="button" data-clear="started">Clear</button></div><input type="date" id="started"></div><div id="finBox"><div class="dl"><label for="finished">Finished</label><button type="button" data-clear="finished">Clear</button></div><input type="date" id="finished"></div></div><p id="days" class="soft" style="margin-top:8px"></p></div>
     <div class="card" id="rev" style="display:grid;gap:12px"><h2 id="rTxt"></h2><div class="rate"><button type="button" id="less" aria-label="Quarter star less">−</button><div><span class="stars" id="rSt" aria-hidden="true"></span><input type="range" id="rating" min="0" max="5" step="0.25" aria-label="Star rating"></div><button type="button" id="plus" aria-label="Quarter star more">+</button></div><div><label for="review">Quick review</label><textarea id="review" rows="4"></textarea></div></div>
@@ -416,7 +417,7 @@ function openForm(b,to,note){
   $('ferr').textContent=note||'';$('ferr').className=note?'soft':'err';if(note)$('bf').prepend($('ferr'));else $('bf').insertBefore($('ferr'),$('cancel').parentNode);
   $('del').hidden=isNew;$('del').textContent='Delete this book';$('save').disabled=false;
   spice=+b.spice||0;for(const k in TAGS)tags[k]=[...(b[k]||[])];$('hasRom').checked=b.hasRom??!!(spice||Object.keys(TAGS).some(k=>tags[k].length));document.querySelectorAll('.own input').forEach(i=>i.value='');drawTags();
-  drawLock();drawCov();sync();show('form');draft()}
+  $('covPick').hidden=true;drawLock();drawCov();sync();show('form');draft()}
 let spice=0;const tags={types:[],sport:[],tropes:[]};
 document.querySelectorAll('[data-tags]').forEach(d=>{const k=d.dataset.tags;d.insertAdjacentHTML('beforeend',`<div class="chips"></div><div class="own"><input aria-label="Add your own" placeholder="Add your own" maxlength="40" autocomplete="off"><button type="button">Add</button></div>`);
   const i=d.querySelector('input'),add=()=>{const v=i.value.replace(/[,\s]+/g,' ').trim();if(!v)return i.focus();const o=tagList(k).find(x=>x.toLowerCase()===v.toLowerCase())||v;if(!tags[k].includes(o))tags[k].push(o);i.value='';drawTags();draft()};
@@ -432,21 +433,28 @@ function drawLock(){const L=cur.lock,on=L.length>0;$('locked').hidden=!on;$('typ
   ['title','author','isbn'].forEach(k=>$(k).parentNode.hidden=L.includes(k));
   if(on)$('locked').innerHTML=cover({title:$('title').value,cover:cur.cover},78,-3)+`<div>${L.map(k=>`<div class="lk">${k==='title'?`<h3>${esc($(k).value)}</h3>`:`<span>${k==='isbn'?'ISBN ':''}${esc($(k).value)}</span>`}${LOCK}</div>`).join('')}<button type="button" class="txt" id="unlock" style="justify-self:start;font-size:14px;padding:0">Something wrong? Unlock</button></div>`}
 /* finds a cover for a book that was typed in by hand or came without one */
-function drawCov(msg){const has=!!cur.cover;$('covRow').hidden=has&&cur.lock.length>0&&!cur.newCov;$('covPic').innerHTML=cover({title:$('title').value,cover:cur.cover},62);$('covMsg').textContent=msg||(has?'':'No cover yet.');$('covMsg').hidden=!$('covMsg').textContent;$('covGo').textContent=has?'Remove this cover':'Find a cover';$('covGo').disabled=false}
+function drawCov(msg){const has=!!cur.cover;$('covRow').hidden=false;$('covPic').innerHTML=cover({title:$('title').value,cover:cur.cover},62);$('covMsg').textContent=msg||(has?'':'No cover yet.');$('covMsg').hidden=!$('covMsg').textContent;$('covGo').textContent=has?'Change the cover':'Find a cover';$('covGo').disabled=false;$('covOff').hidden=!has}
 const loads=u=>new Promise(f=>{const i=new Image,t=setTimeout(()=>f(false),9000);i.onload=()=>{clearTimeout(t);f(i.naturalWidth>10)};i.onerror=()=>{clearTimeout(t);f(false)};i.src=u});
-async function findCover(n,title,author){
-  const last=same(author.split(',')[0]).split(' ').pop(),fits=b=>b.cover&&same(b.title).startsWith(same(title))&&(!last||same(b.author).includes(last)),tries=[];
-  if(n)tries.push(async()=>arr((await getJSON(OL+'/search.json?'+new URLSearchParams({isbn:n,fields:FIELDS,limit:1}))).docs).map(fromWork));
-  if(n&&gkey())tries.push(async()=>arr((await google('',{q:'isbn:'+n})).items).map(fromGoogle));
-  if(title&&gkey())tries.push(async()=>arr((await google('',{q:'intitle:"'+title.replace(/"/g,'')+'"'+(last?' inauthor:'+last:''),maxResults:10})).items).map(fromGoogle).filter(fits));
-  if(title)tries.push(async()=>arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title,fields:FIELDS,limit:10}))).docs).map(fromWork).filter(fits));
-  let ok=false;for(const t of tries){try{const l=await t();ok=true;for(const b of l)if(b.cover&&await loads(b.cover))return b.cover}catch{}}
-  if(!ok)throw new Error('net');return''}
-$('covGo').onclick=async()=>{const me=cur;if(cur.cover){cur.cover='';cur.newCov=true;drawLock();drawCov();return draft()}
-  const n=isbnOf($('isbn').value),t=$('title').value.trim();if(!n&&!t)return drawCov('Add a title or ISBN first.');
-  $('covGo').disabled=true;$('covMsg').hidden=false;$('covMsg').textContent='Looking for a cover…';
-  try{const u=await findCover(n,t,$('author').value.trim());if(cur!==me)return;if(u){cur.cover=u;cur.newCov=true}drawLock();drawCov(u?'Found one. Tap Save to keep it.':'No cover found. The title will show instead.');draft()}
-  catch{if(cur===me)drawCov('Couldn’t reach the book catalogs. Try again.')}};
+/* every cover the catalogs have for this book, exact ISBN matches first */
+async function findCovers(n,title,author){
+  const last=same(author.split(',')[0]).split(' ').pop(),fits=b=>same(b.title).startsWith(same(title))&&(!last||same(b.author).includes(last)),q=[];
+  const ol=p=>getJSON(OL+'/search.json?'+new URLSearchParams({fields:FIELDS,limit:10,...p})).then(r=>arr(r.docs).map(fromWork)),gb=q=>google('',{q,maxResults:20}).then(r=>arr(r.items).map(fromGoogle));
+  if(n&&gkey())q.push(gb('isbn:'+n).then(l=>l.filter(b=>b.isbn===n)));
+  if(n)q.push(getJSON(`${OL}/isbn/${n}.json`).then(e=>[fromEdition(e)],e=>{if(/404/.test(e.message))return[];throw e}));
+  if(title&&gkey())q.push(gb('intitle:"'+title.replace(/"/g,'')+'"'+(last?' inauthor:'+last:'')).then(l=>l.filter(fits)));
+  if(title)q.push(ol({title}).then(async l=>{l=l.filter(fits);const more=l[0]?.key?await getJSON(`${OL}${l[0].key}/editions.json?limit=60`).then(r=>arr(r.entries).map(fromEdition).filter(e=>e.eng),()=>[]):[];return[...l,...more]}));
+  const done=await Promise.allSettled(q);if(!done.some(d=>d.status==='fulfilled'))throw new Error('net');
+  const urls=[...new Set(done.flatMap(d=>d.status==='fulfilled'?d.value:[]).map(b=>b.cover).filter(Boolean))].slice(0,18),ok=await Promise.all(urls.map(loads));return urls.filter((u,i)=>ok[i]).slice(0,12)}
+const setCover=(u,msg)=>{cur.cover=u;$('covPick').hidden=true;drawLock();drawCov(msg);draft()};
+$('covGo').onclick=async()=>{const me=cur,n=isbnOf($('isbn').value),t=$('title').value.trim();if(!n&&!t)return drawCov('Add a title or ISBN first.');
+  $('covGo').disabled=true;$('covMsg').hidden=false;$('covMsg').textContent='Looking for covers…';$('covUrl').value='';let l=[],m='';
+  try{l=await findCovers(n,t,$('author').value.trim());m=l.length?'Tap the right one.':'No covers found. You can paste a link to a picture.'}catch{m='Couldn’t reach the book catalogs. You can paste a link to a picture.'}
+  if(cur!==me)return;drawCov(m);$('covAll').innerHTML=l.map((u,i)=>`<button type="button" class="open" data-cov="${esc(u)}" aria-label="Cover ${i+1}">${cover({title:t,cover:u},86,0)}</button>`).join('');$('covPick').hidden=false};
+$('covAll').onclick=e=>{const b=e.target.closest('[data-cov]');if(b)setCover(b.dataset.cov,'Got it. Tap Save to keep it.')};
+$('covUse').onclick=async()=>{const me=cur,u=$('covUrl').value.trim();if(!/^https:\/\/\S+$/.test(u))return drawCov('That isn’t a picture link. It should start with https://');
+  $('covMsg').hidden=false;$('covMsg').textContent='Checking that picture…';const ok=await loads(u);if(cur!==me)return;ok?setCover(u,'Got it. Tap Save to keep it.'):drawCov('That link didn’t open as a picture. Copy the address of the image itself, not the page it’s on.')};
+$('covUrl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('covUse').click()}};
+$('covNo').onclick=()=>{$('covPick').hidden=true;drawCov()};$('covOff').onclick=()=>setCover('','Cover removed. Tap Save to keep it that way.');
 $('locked').onclick=e=>{if(e.target.id==='unlock'){cur.lock=[];drawLock();drawCov();$('title').focus();draft()}};
 function sync(){const s=getStatus(),r=s==='Reading';$('finBox').hidden=$('rev').hidden=$('recBox').hidden=r;$('serBox').hidden=!$('inSeries').checked;
   const names=$('recBy').options.length>2;$('recBox2').hidden=!$('hasRec').checked;if(!names)$('recBy').value=NEW;$('recBy').hidden=!names;$('recNew').hidden=$('recBy').value!==NEW;
@@ -469,7 +477,7 @@ $('cancel').onclick=()=>{const p=cur.id?(books.find(b=>b.id===cur.id)?.status===
 $('bf').onsubmit=async e=>{e.preventDefault();const b=readForm(),bad=(m,i)=>{$('ferr').className='err';$('bf').insertBefore($('ferr'),$('cancel').parentNode);$('ferr').textContent=m;if(i)$(i).focus()};
   if(!b.title)return bad('Add a title first.','title');
   if(b.started&&b.finished&&b.finished<b.started)return bad('The finish date is before the start date.');
-  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.newCov;delete b.recNew;delete b.hasRec;if(!b.hasRom){b.spice=0;for(const k in TAGS)b[k]=[]}if(!b.types.includes('Sports'))b.sport=[];delete b.hasRom;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
+  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.recNew;delete b.hasRec;if(!b.hasRom){b.spice=0;for(const k in TAGS)b[k]=[]}if(!b.types.includes('Sports'))b.sport=[];delete b.hasRom;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
   if(b.status==='Reading'){b.finished='';b.rating=null;b.review=b.recommend=''}
   b.id=b.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);b.created=b.created||Date.now();
   $('save').disabled=true;try{await store.put(b);books=await store.all();$('q2').value='';$('hits').innerHTML='';$('msg').textContent='';$('more').hidden=true;$('hand').textContent='Enter by hand';hits=[];pick=null;if(b.status!=='Reading')libYear=(b.finished||'').slice(0,4)||'none';leave(b.status==='Reading'?'main':'lib')}
