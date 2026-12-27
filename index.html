@@ -311,7 +311,9 @@ function parseSer(t,bracket){
   return null}
 function splitSeries(t){const m=t.match(/^(.+?)\s*\(([^()]+)\)\s*$/),x=m&&parseSer(m[2],true);return x?{title:m[1],series:x.name,seriesNo:x.no}:{title:t,series:'',seriesNo:''}}
 /* "the fourth book in the Darling Devils series" */
-function fromBlurb(t){const out=[],E='(?:series|trilogy|duology|saga|quartet)',clean=x=>serName(x.replace(/^.*\b(?:bestselling|bestseller|beloved|popular|addictive|steamy|award-winning|sensation|hit|swoony|brand new|New York Times)\s+/i,'').replace(/^.*[’']s\s+(?=[A-Z])/,'').replace(/^(?:her|his|their)\s+/i,''));let m;
+function fromBlurb(t){const out=[],E='(?:series|trilogy|duology|saga|quartet)',clean=x=>{ /* blurbs add praise like "sensational Windy City": keep only what follows the last lowercase describing word */
+    let w=x.replace(/^.*\b(?:Bestselling|Bestseller|New York Times|USA Today|TikTok|BookTok)\s+/i,'').replace(/^.*[’']s\s+(?=[A-Z])/,'').split(/\s+/);const small=/^(of|the|and|in|a|an|to|for|on|at|with|from|by|or|&)$/;
+    let k=-1;w.forEach((t,i)=>{if(/^[a-z]/.test(t)&&!small.test(t))k=i});w=w.slice(k+1);while(w.length&&small.test(w[0]))w.shift();return serName(w.join(' '))};let m;
   const A=new RegExp('\\b('+ORDN.slice(1).join('|')+'|\\d{1,2}(?:st|nd|rd|th))\\s+(?:and final\\s+)?(?:book|novel|instal?lment|volume|entry|story|title)\\s+(?:in|of)\\s+(?:the\\s+)?([^.!?\\n]{3,80}?)\\s+'+E,'gi'),B=new RegExp('\\b(?:book|volume)\\s+#?(\\d{1,2}|'+WORDN.slice(1).join('|')+')\\s+(?:in|of)\\s+(?:the\\s+)?([^.!?\\n]{3,80}?)\\s+'+E,'gi');
   for(const R of[A,B])while((m=R.exec(t))){const no=toNum(m[1]),name=clean(m[2]);if(no&&name)out.push({name,no})}return out}
 const shortDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)?nice(s):s;
@@ -364,7 +366,7 @@ async function findSeries(book){
     const full=(await Promise.allSettled(vs.slice(0,5).map(v=>google('/'+encodeURIComponent(v.id),{})))).map((x,i)=>x.status==='fulfilled'?x.value:vs[i]),want=new Map;
     for(const v of[...full,...vs.slice(5)]){const i=v.volumeInfo||{},t=str(i.title),br=t.match(/\(([^()]+)\)\s*$/);
       if(br)add(parseSer(br[1],true),4);else if(/[:–-]/.test(t.slice(title.length)))add(parseSer(t.slice(title.length).replace(/^[\s:–-]+/,'')),3);
-      add(parseSer(str(i.subtitle)),3);fromBlurb(textOf(i.description)).forEach(x=>add(x,2));
+      add(parseSer(str(i.subtitle)),3);fromBlurb(textOf(i.description)).forEach(x=>add({...x,blurb:1},2));
       const I=i.seriesInfo;arr(I?.volumeSeries).forEach(x=>{if(x.seriesId&&!want.has(x.seriesId))want.set(x.seriesId,toNum(x.orderNumber)||toNum(I.bookDisplayNumber))})}
     await Promise.allSettled([...want].slice(0,3).map(async([id,no])=>{const r=await getJSON('https://www.googleapis.com/books/v1/series/get?'+new URLSearchParams({series_id:id,key:gkey()}));arr(r.series).forEach(x=>add({name:serName(str(x.title)),no},5))}))};
   const O=async()=>{let key=book.key&&/^\/works\//.test(book.key)?book.key:'';
@@ -374,7 +376,7 @@ async function findSeries(book){
     for(const e of eds)for(const t of e.ser){const x=parseSer(t.replace(/\s*[;,]?\s*--\s*/g,', '),true);if(x?.no&&k++<4)add(x,2)}
     for(const e of eds){const br=e.name.match(/\(([^()]+)\)/),x=br&&parseSer(br[1],true);if(x)add(x,2)}};
   const done=await Promise.allSettled([G(),O(),wiki(title,last).then(l=>l.forEach(x=>add(x,4)))]);
-  const sum=new Map;for(const c of C){const k=strip(c.name),g=sum.get(k)||{w:0,no:{},best:c};g.w+=c.w;if(c.no)g.no[c.no]=(g.no[c.no]||0)+c.w;if(c.w>g.best.w)g.best=c;sum.set(k,g)}
+  const sum=new Map;for(const c of C){const k=strip(c.name),g=sum.get(k)||{w:0,no:{},best:c,blurb:0};if(c.blurb&&g.blurb++>1)continue;g.w+=c.w;if(c.no)g.no[c.no]=(g.no[c.no]||0)+c.w;if(c.w>g.best.w)g.best=c;sum.set(k,g)}
   const top=[...sum.values()].sort((a,b)=>b.w-a.w||(b.best.no?1:0)-(a.best.no?1:0))[0];
   if(!top||top.w<2){if(done.every(d=>d.status==='rejected'))throw new Error('net');return null}
   /* use the spelling already in your library, so one series stays one series */
