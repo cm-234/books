@@ -64,6 +64,8 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
 .dl{display:flex;justify-content:space-between;align-items:baseline}.dl button{border:0;background:none;font-size:14px;padding:4px 0 4px 10px;text-decoration:underline;font-weight:600}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;min-height:44px;cursor:pointer}.sw input{flex:none;width:54px;min-height:32px;height:32px;border-radius:16px;padding:0;background:#fff;position:relative;cursor:pointer}.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--line)}.sw input:checked{background:var(--act);border-color:var(--act)}.sw input:checked::after{left:25px;background:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips:empty{display:none}.chips button{min-height:40px;border:2px solid var(--line);border-radius:20px;background:#fff;padding:0 13px;font-weight:600}.chips [aria-pressed=true]{background:var(--lilac)}
+.pep{display:inline-flex;gap:1px}.pep svg{display:block}#spice{display:flex;gap:4px;margin:0 -4px}#spice button{border:0;background:none;padding:4px;width:48px;height:48px;border-radius:12px}#spice svg{width:100%;height:100%;display:block}
+.own{display:flex;gap:8px;margin-top:10px}.own input{min-height:40px;border-radius:20px}.own button{flex:none;min-height:40px;border:2px solid var(--ink);border-radius:20px;background:#fff;font-weight:700;padding:0 15px}
 /* library */
 .li{width:100%;border:0;text-align:left;display:flex;gap:14px;align-items:center;padding:11px 14px}.li>span:last-child{display:grid;gap:2px;flex:1;justify-items:start}
 @media (max-width:350px){.now{gap:12px}.rate button{width:38px}}
@@ -109,6 +111,13 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
     <div><div class="g"><div><div class="dl"><label for="started">Started</label><button type="button" data-clear="started">Clear</button></div><input type="date" id="started"></div><div id="finBox"><div class="dl"><label for="finished">Finished</label><button type="button" data-clear="finished">Clear</button></div><input type="date" id="finished"></div></div><p id="days" class="soft" style="margin-top:8px"></p></div>
     <div class="card" id="rev" style="display:grid;gap:12px"><h2 id="rTxt"></h2><div class="rate"><button type="button" id="less" aria-label="Quarter star less">−</button><div><span class="stars" id="rSt" aria-hidden="true"></span><input type="range" id="rating" min="0" max="5" step="0.25" aria-label="Star rating"></div><button type="button" id="plus" aria-label="Quarter star more">+</button></div><div><label for="review">Quick review</label><textarea id="review" rows="4"></textarea></div></div>
     <div class="blk" style="background:var(--sky)"><h2>Your copy</h2><div class="g"><div><label for="format">Format</label><select id="format"></select></div><div><label for="source">Got it from</label><select id="source"></select></div><div><label for="reread">Reread?</label><select id="reread"></select></div><div id="recBox"><label for="recommend">Would recommend?</label><select id="recommend"></select></div></div><label class="sw" for="hasRec">Recommended by someone?<input type="checkbox" role="switch" id="hasRec"></label><div id="recBox2" class="stack" style="gap:8px" hidden><select id="recBy" aria-label="Recommended by"></select><input id="recNew" aria-label="Name of who recommended it" placeholder="Type the name" hidden></div></div>
+    <div class="blk" style="background:#ffe6d3"><label class="sw" for="hasRom" style="font:600 23px/1.15 Outfit,sans-serif">Add romance tags?<input type="checkbox" role="switch" id="hasRom"></label>
+      <div id="romBox" class="stack" style="gap:18px" hidden>
+        <div><p class="lab">Spice level</p><div id="spice" role="group" aria-label="Spice level"></div><p id="spTxt" class="soft"></p></div>
+        <div data-tags="types"><p class="lab">Type of romance</p></div>
+        <div data-tags="sport"><p class="lab">Which sport?</p></div>
+        <div data-tags="tropes"><p class="lab">Tropes</p></div>
+      </div></div>
     <div class="blk" style="background:var(--sage)"><h2>Book details</h2><div class="g"><div class="all"><label for="genre">Genre</label><select id="genre"></select></div><div><label for="fiction">Type</label><select id="fiction"></select></div><div><label for="subgenre">Subgenre</label><input id="subgenre"></div><div><label for="publisher">Publisher</label><input id="publisher"></div><div><label for="pages">Pages</label><input id="pages" inputmode="numeric"></div><div><label for="pubDate">This edition</label><input id="pubDate" placeholder="Date or year"></div><div><label for="origYear">First published</label><input id="origYear" inputmode="numeric" placeholder="Year"></div></div>
       <label class="sw" for="inSeries">Part of a series?<input type="checkbox" role="switch" id="inSeries"></label>
       <div id="serBox" class="stack" hidden><div class="g" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><label for="series">Series</label><input id="series" autocomplete="off"></div><div><label for="seriesNo">Number</label><input id="seriesNo" inputmode="decimal"></div></div><div class="chips" id="serChips"></div></div></div>
@@ -135,6 +144,13 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
     <button class="btn go" id="setGo">Connect</button>
     <button type="button" class="btn" id="setFresh" hidden>Connect and start fresh</button>
   </form>
+  <form class="card" id="gbForm" novalidate style="display:grid;gap:14px">
+    <h2>Newer books</h2>
+    <p>Open Library is missing a lot of new releases. A free Google Books key lets the app check there too.</p>
+    <div><label for="gbKey">Google Books key</label><input id="gbKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <p id="gbMsg" role="status"></p>
+    <button class="btn go" id="gbGo">Save key</button>
+  </form>
   <button type="button" class="btn" id="setNow" hidden>Update from the Sheet now</button>
   <button type="button" class="txt err" id="setOff" hidden>Disconnect this device</button>
 </section>
@@ -152,6 +168,13 @@ const LISTS={
   fiction:['Fiction','Nonfiction'],
   genre:['Literary fiction','Classics','Mystery and thriller','Science fiction','Fantasy','Horror','Romance','Historical fiction','Short stories','Poetry and drama','Graphic novel','Biography and memoir','History','Politics and society','Science and nature','Essays','Self-help and business','Arts and culture','Other']
 };
+/* romance tags: change these lists any time. "sport" shows only when Sports is picked. */
+const TAGS={
+  types:['Contemporary','Historical','Sports','Small town','Young adult','Cowboy','Celebrity','Romantasy','Paranormal','Dark'],
+  sport:['Hockey','Football','Baseball','Basketball','Soccer','Figure skating','Formula 1','Tennis'],
+  tropes:['Enemies to lovers','Rivals to lovers','Friends to lovers','Brother’s best friend','Best friend’s brother','Fake dating','Marriage of convenience','Forced proximity','Only one bed','Roommates','Grumpy sunshine','Slow burn','Second chance','Forbidden love','Opposites attract','Age gap','Single parent','Boss and employee','Workplace','Billionaire','Holiday','LGBTQ+','Love triangle','Found family']
+};
+const SPICE=['Not rated yet','Sweet: kisses at most','Closed door: it happens off the page','Open door: some scenes on the page','Explicit: several detailed scenes','Extra spicy: lots of explicit scenes'];
 const STATUS=['Reading','Finished','Did not finish'];
 const TEXT=['title','author','isbn','started','finished','review','subgenre','publisher','pages','pubDate','origYear','series','seriesNo'];
 
@@ -169,6 +192,9 @@ document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remov
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG'&&e.target.naturalWidth<10)e.target.remove()},true);
 let sid=0;const STAR='M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z';
 const starSvg=(r,s)=>[0,1,2,3,4].map(i=>{const f=Math.max(0,Math.min(1,r-i)),id='s'+(++sid);return`<svg viewBox="0 0 24 24" width="${s}" height="${s}"><clipPath id="${id}"><rect width="${24*f}" height="24"/></clipPath><path d="${STAR}" fill="var(--off)"/><path d="${STAR}" fill="var(--gold)" clip-path="url(#${id})"/></svg>`}).join('');
+const PEP='M15.6 6.2c3.3.3 5 2.7 4.4 6-.9 5.3-6.3 9.2-15.3 9.6-.8 0-1-.9-.3-1.2 4.700-2.200 6.900-4.700 7.300-9 .3-3.400 1.500-5.600 3.900-5.400z',STEM='M15.800 6.300c.2-1.800 1.100-3.200 2.700-4.100';
+const pepSvg=on=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STEM}" fill="none" stroke="${on?'#3f7a45':'#c9bcb2'}" stroke-width="2.200" stroke-linecap="round"/><path d="${PEP}" fill="${on?'#d2452f':'#e3d6cc'}"/></svg>`;
+const peppers=(n,w)=>+n?`<span class="pep" role="img" aria-label="Spice level ${+n} out of 5">${[1,2,3,4,5].map(i=>`<span style="width:${w}px">${pepSvg(i<=n)}</span>`).join('')}</span>`:'';
 const stars=(r,s)=>r==null?'':`<span class="stars" role="img" aria-label="${+r} out of 5 stars">${starSvg(+r,s)}</span>`;
 
 /* ---------- storage ----------
@@ -177,6 +203,8 @@ const stars=(r,s)=>r==null?'':`<span class="stars" role="img" aria-label="${+r} 
 const tidy=b=>{const o={};for(const k in b)o[k]=b[k];
   TEXT.concat(Object.keys(LISTS),'recBy','cover','id','status').forEach(k=>o[k]=o[k]==null?'':String(o[k]));
   o.rating=o.rating===''||o.rating==null||!isFinite(o.rating)?null:Math.max(0,Math.min(5,+o.rating));
+  for(const k in TAGS)o[k]=Array.isArray(o[k])?o[k]:String(o[k]||'').split(',').map(x=>x.trim()).filter(Boolean);
+  o.spice=Math.max(0,Math.min(5,Math.round(+o.spice||0)));
   o.lock=Array.isArray(o.lock)?o.lock:String(o.lock||'').split(',').map(x=>x.trim()).filter(Boolean);
   if(!STATUS.includes(o.status))o.status=o.finished?'Finished':'Reading';
   for(const k of['started','finished'])if(!/^\d{4}-\d\d-\d\d$/.test(o[k]))o[k]='';
@@ -188,14 +216,20 @@ async function call(c,msg){
   try{r=await fetch(c.url,{method:'POST',body:JSON.stringify({password:c.pw,...msg}),signal:ab.signal});r=await r.json()}
   catch{throw Object.assign(new Error('net'),{why:navigator.onLine===false?'offline':'reach'})}finally{clearTimeout(t)}
   if(!r||!r.ok)throw Object.assign(new Error('sheet'),{why:r?.error||'script',detail:r?.detail});return r}
-const row=b=>({...b,days:span(b.started,b.finished)||'',rating:b.rating??'',lock:(b.lock||[]).join(',')});
+const row=b=>({...b,days:span(b.started,b.finished)||'',rating:b.rating??'',lock:(b.lock||[]).join(','),spice:b.spice||'',...Object.fromEntries(Object.keys(TAGS).map(k=>[k,(b[k]||[]).join(', ')]))});
 const overlay=(l,ops)=>{for(const o of ops){l=l.filter(x=>x.id!==o.id);if(o.book)l.push(o.book)}return l};
 /* sends what is waiting, then reads the Sheet; runs one at a time */
 function sync2(){return chain=chain.then(async()=>{const c=cfg();if(!c)return;
   try{let p;while((p=pend()).length){const o=p[0];await call(c,o.book?{action:'save',book:row(o.book)}:{action:'delete',id:o.id});
       LS.set('pending.v1',pend().filter(x=>x.n!==o.n))}
     const r=await call(c,{action:'list'});if(cfg()?.url!==c.url)return;
-    books=overlay(r.books.map(tidy),pend());LS.set('books.v1',books);fetched=true;trouble=''}
+    /* an older script doesn't know about tags, so keep the ones on this device */
+    const old=r.books.length&&!('types' in r.books[0]),mine=old?new Map((LS.get('books.v1')||[]).map(b=>[b.id,b])):null;
+    if(old)r.books.forEach(b=>{const m=mine.get(b.id);if(m)for(const k of['spice',...Object.keys(TAGS)])b[k]=m[k]});
+    if(old)LS.set('tagwait.v1',1);else if(LS.get('tagwait.v1')){ /* the script was just updated: send the tags that were waiting here */
+      const w=(LS.get('books.v1')||[]).filter(b=>(b.spice||b.types?.length||b.tropes?.length||b.sport?.length)&&r.books.some(x=>x.id===b.id)&&!pend().some(o=>o.id===b.id));
+      LS.set('pending.v1',[...pend(),...w.map(b=>({id:b.id,book:tidy({...r.books.find(x=>x.id===b.id),spice:b.spice,types:b.types,sport:b.sport,tropes:b.tropes}),n:++opNo}))]);LS.del('tagwait.v1');if(w.length)setTimeout(sync2)}
+    books=overlay(r.books.map(tidy),pend());LS.set('books.v1',books);fetched=true;trouble=old&&books.some(b=>b.spice||b.types.length||b.tropes.length||b.sport.length)?'old':''}
   catch(e){trouble=e.why||'script'}
   redraw()})}
 const redraw=()=>{note();if(page==='main')drawMain();if(page==='lib')drawLib();if(page==='set')drawSet()};
@@ -208,7 +242,7 @@ const store={
 };
 const WHY={offline:'You’re offline.',reach:'The app couldn’t reach your Sheet.',password:'Your Sheet didn’t accept the password.',busy:'Your Sheet is busy.',script:'Your Sheet’s script had a problem.'};
 function note(){const n=pend().length,c=cfg();let m='';
-  if(!c)m='Your Google Sheet isn’t connected yet. Tap to connect it.';else if(trouble)m=`${WHY[trouble]||WHY.script} ${n?plural(n,'change')+(n===1?' is':' are')+' saved here and will be sent later.':trouble==='password'?'Tap to fix it.':'You’re seeing the last copy saved here.'}`;
+  if(!c)m='Your Google Sheet isn’t connected yet. Tap to connect it.';else if(trouble==='old')m='Your romance tags are only on this device until you add the tag lines to your Sheet’s script.';else if(trouble)m=`${WHY[trouble]||WHY.script} ${n?plural(n,'change')+(n===1?' is':' are')+' saved here and will be sent later.':trouble==='password'?'Tap to fix it.':'You’re seeing the last copy saved here.'}`;
   $('strip').hidden=!m;$('strip').textContent=m;
   $('where').textContent=!c?'Books are saved only in this browser until your Google Sheet is connected.':n?plural(n,'change')+' waiting to go to your Google Sheet.':trouble?m:fetched?'Everything is saved in your Google Sheet.':'Checking your Google Sheet…'}
 let books=[];
@@ -231,18 +265,36 @@ function guess(subjects){
   return{fiction:kind,genre:best?best[0]:''}}
 const FIELDS='key,title,subtitle,author_name,first_publish_year,cover_i,number_of_pages_median,subject,series_name,series_position,edition_count';
 function fromWork(d){const g=guess(arr(d.subject).map(str));return{src:'ol',key:str(d.key),title:str(d.title),author:arr(d.author_name).slice(0,3).map(str).join(', '),origYear:str(d.first_publish_year),pages:str(d.number_of_pages_median),cover:d.cover_i>0?COV+d.cover_i+'-M.jpg':'',series:str(arr(d.series_name)[0]),seriesNo:str(arr(d.series_position)[0]),...g}}
-function fromGoogle(v){const i=v.volumeInfo||{},ids=arr(i.industryIdentifiers),id=(ids.find(x=>x.type==='ISBN_13')||ids.find(x=>x.type==='ISBN_10')||{}).identifier,g=guess(arr(i.categories).map(str));return{src:'gb',key:str(v.id),title:str(i.title),author:arr(i.authors).slice(0,3).map(str).join(', '),publisher:str(i.publisher),pubDate:str(i.publishedDate),pages:i.pageCount>0?str(i.pageCount):'',isbn:str(id),format:i.printType==='BOOK'&&v.saleInfo?.isEbook?'Ebook':'',cover:str(i.imageLinks?.thumbnail).replace(/^http:/,'https:'),...g}}
+/* pulls "The Darling Devils, 4" out of titles like "Rebel Darling (The Darling Devils, Book 4)" */
+function splitSeries(t){const m=t.match(/^(.+?)\s*\(([^()]+?),?\s*(?:book|bk\.?|volume|vol\.?|no\.?|number|#)?\s*#?\s*(\d+(?:\.\d+)?)\)$/i);return m?{title:m[1],series:m[2].replace(/[\s:,-]+$/,''),seriesNo:m[3]}:{title:t,series:'',seriesNo:''}}
+const shortDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)?nice(s):s;
+const gkey=()=>LS.get('gbkey.v1')||'';
+const google=(path,q,signal)=>getJSON('https://www.googleapis.com/books/v1/volumes'+path+'?'+new URLSearchParams({...q,key:gkey()}),signal);
+const same=x=>(x||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function fromGoogle(v){const i=v.volumeInfo||{},ser=splitSeries(str(i.title)),ids=arr(i.industryIdentifiers),id=(ids.find(x=>x.type==='ISBN_13')||ids.find(x=>x.type==='ISBN_10')||{}).identifier,g=guess(arr(i.categories).map(str));return{src:'gb',key:str(v.id),...ser,seriesNo:ser.seriesNo||(ser.series?str(i.seriesInfo?.bookDisplayNumber):''),author:arr(i.authors).slice(0,3).map(str).join(', '),publisher:str(i.publisher),pubDate:shortDate(str(i.publishedDate)),pages:i.pageCount>0?str(i.pageCount):'',isbn:str(id),format:i.printType==='BOOK'&&v.saleInfo?.isEbook?'Ebook':'',cover:str(i.imageLinks?.thumbnail).replace(/^http:/,'https:'),...g}}
 function fromEdition(e){const f=str(e.physical_format).toLowerCase();return{publisher:str(arr(e.publishers)[0]),pubDate:str(e.publish_date).replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]+/,'$1'),pages:e.number_of_pages>0?str(e.number_of_pages):'',isbn:str(arr(e.isbn_13)[0]||arr(e.isbn_10)[0]),cover:arr(e.covers).find(c=>c>0)?COV+arr(e.covers).find(c=>c>0)+'-M.jpg':'',format:/audio|cd|cassette/.test(f)?'Audiobook':/e-?book|electronic|kindle|epub/.test(f)?'Ebook':/paper|hard|mass|board|cloth|library binding/.test(f)?'Print':'',
   shape:str(e.physical_format),name:[str(e.title),str(e.subtitle)].filter(Boolean).join(': '),eng:!arr(e.languages).length||arr(e.languages).some(l=>l.key==='/languages/eng')}}
 const PER=8;
+let missed=''; /* why Google wasn't checked, for the message */
 async function search(q,page,signal){
-  const n=isbnOf(q);let fail=0;
-  try{const p=new URLSearchParams({[n?'isbn':'title']:n||q,fields:FIELDS,limit:PER,page,lang:'en'});
-    const r=await getJSON(OL+'/search.json?'+p,signal),l=arr(r.docs).map(fromWork).filter(b=>b.title);
+  const n=isbnOf(q);missed='';
+  const open=async()=>{let r=await getJSON(OL+'/search.json?'+new URLSearchParams({[n?'isbn':'title']:n||q,fields:FIELDS,limit:PER,page,lang:'en'}),signal);
+    if(!n&&page===1&&!arr(r.docs).length)r=await getJSON(OL+'/search.json?'+new URLSearchParams({q,fields:FIELDS,limit:PER,lang:'en'}),signal).then(x=>({...x,numFound:0}));
+    const l=arr(r.docs).map(fromWork).filter(b=>b.title);
     if(n&&l[0]){l[0].isbn=n;try{const e=fromEdition(await getJSON(`${OL}/isbn/${n}.json`,signal));for(const k of['publisher','pubDate','pages','cover','format'])if(e[k])l[0][k]=e[k];l[0].exact=true}catch{}}
-    if(l.length||page>1)return{list:l,more:!n&&page*PER<(+r.numFound||0)}}catch(e){if(signal?.aborted)throw e;if(page>1)throw e;fail=1}
-  try{const r=await getJSON('https://www.googleapis.com/books/v1/volumes?'+new URLSearchParams({q:n?'isbn:'+n:'intitle:'+q,maxResults:PER,printType:'books'}),signal);
-    return{list:arr(r.items).map(fromGoogle).filter(b=>b.title),more:false}}catch(e){if(signal?.aborted||fail)throw e;return{list:[],more:false}}}
+    return{list:l,more:!n&&page*PER<(+r.numFound||0)}};
+  if(page>1)return open();
+  const goog=async()=>{if(!gkey()){missed='nokey';return[]}
+    try{const l=arr((await google('',{q:n?'isbn:'+n:'intitle:"'+q.replace(/"/g,'')+'"',maxResults:10,printType:'books'},signal)).items).map(fromGoogle).filter(b=>b.title);if(n)l.forEach(b=>b.isbn=n);return n?l.slice(0,1):l}
+    catch(e){missed='google';throw e}};
+  const[o,g]=await Promise.allSettled([open(),goog()]);if(signal?.aborted)throw new Error('stopped');
+  if(o.status==='rejected'&&(g.status==='rejected'||!g.value.length))throw o.reason;
+  const list=o.status==='fulfilled'?o.value.list:[],more=o.status==='fulfilled'&&o.value.more;
+  if(g.status==='fulfilled'&&!(n&&list.length)){const have=new Set(list.map(b=>same(b.title)+'|'+same(b.author.split(',')[0])));
+    const extra=g.value.filter(b=>{const k=same(b.title)+'|'+same(b.author.split(',')[0]);return!have.has(k)&&have.add(k)});
+    /* exact title matches from Google go first, since those are usually the new releases */
+    const hit=b=>same(b.title)===same(q);if(list.some(hit))list.push(...extra.slice(0,5));else list.unshift(...extra.filter(hit)),list.push(...extra.filter(b=>!hit(b)).slice(0,5))}
+  return{list,more}}
 
 /* ---------- moving between pages ---------- */
 const PAGES=['main','find','sure','copy','form','lib','set'];let page='main';
@@ -268,7 +320,7 @@ $('f2').onsubmit=e=>{e.preventDefault();const q=$('q2').value.trim();if(!q)retur
 async function run(q,next){
   ctl?.abort();const me=ctl=new AbortController;if(!next){pg=1;hits=[];lastQ=q;$('hits').innerHTML=''}$('more').hidden=true;$('msg').className='';$('msg').textContent='Looking…';
   try{const r=await search(q,pg,me.signal);if(me!==ctl)return;hits=hits.concat(r.list);
-    if(!hits.length){$('msg').textContent='';fromHand(q,'No match found, so fill in what you know.');return}
+    if(!hits.length){$('msg').textContent='';fromHand(q,missed==='nokey'?'No match in Open Library, so fill in what you know. For newer books, add a Google Books key in your Google Sheet settings.':missed?'No match in Open Library, and Google Books didn’t answer, so fill in what you know.':'No match found, so fill in what you know.');return}
     $('msg').textContent=hits.length===1?'1 match. Is it yours?':'Which one is yours?';$('more').hidden=!r.more;$('hand').textContent='None of these, enter by hand';drawHits()}
   catch{if(me!==ctl)return;if(next){pg--;$('more').hidden=false;$('msg').className='err';$('msg').textContent='Could not load more. Try again.'}
     else{$('msg').textContent='';fromHand(q,'The lookup isn’t working right now, so fill in what you know.')}}}
@@ -282,7 +334,9 @@ $('hand2').onclick=()=>fromHand(pick&&!isbnOf(lastQ)?pick.title:lastQ);
 
 /* ---------- which copy ---------- */
 let copies=[],shown=0;
-$('yes').onclick=async()=>{const b=pick;if(b.src!=='ol'||b.exact||!b.key)return openForm(auto(b));
+$('yes').onclick=async()=>{const b=pick;
+  if(b.src==='gb'){$('yes').disabled=true;try{const d=fromGoogle(await google('/'+encodeURIComponent(b.key),{}));for(const k of['publisher','pubDate','pages','genre','fiction','series','seriesNo'])if(d[k])b[k]=d[k]}catch{}$('yes').disabled=false;if(pick!==b||page!=='sure')return}
+  if(b.src!=='ol'||b.exact||!b.key)return openForm(auto(b));
   copies=[];shown=0;$('copies').innerHTML='';$('cmore').hidden=true;$('cmsg').textContent='Looking for copies…';show('copy');
   try{const r=await getJSON(`${OL}${b.key}/editions.json?limit=100`);if(pick!==b||page!=='copy')return;
     const score=c=>(c.eng?8:0)+(c.isbn?3:0)+(c.cover?2:0)+(c.publisher?1:0)+(c.pages?1:0),yr=c=>+(c.pubDate.match(/\d{4}/)||[0])[0];
@@ -302,7 +356,7 @@ $('status').insertAdjacentHTML('beforeend',STATUS.map((s,i)=>`<label><input type
 const getStatus=()=>STATUS.find((s,i)=>$('st'+i).checked)||'Reading',setStatus=v=>STATUS.forEach((s,i)=>$('st'+i).checked=s===v);
 const LOCK='<svg viewBox="0 0 20 20" width="16" height="16" role="img" aria-label="Locked"><rect x="3" y="9" width="14" height="9" rx="2" fill="currentColor"/><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 function openForm(b,to,note){
-  const isNew=!b.id;if(isNew&&!b.status){b.status='Reading';b.started=today();const same=x=>(x||'').trim().toLowerCase();if(b.title)b.reread=books.some(x=>x.status==='Finished'&&same(x.title)===same(b.title)&&(!b.author||same(x.author)===same(b.author)))?'Yes':'No'}
+  const isNew=!b.id;if(isNew&&!b.status){b.status='Reading';b.started=today();if(b.title)b.reread=books.some(x=>x.status==='Finished'&&same(x.title)===same(b.title)&&(!b.author||same(x.author)===same(b.author)))?'Yes':'No'}
   if(to){b.status=to;if(!b.finished)b.finished=today()}
   cur={id:b.id,created:b.created,cover:b.cover||'',lock:b.lock||[]};
   TEXT.forEach(k=>$(k).value=b[k]??'');for(const k in LISTS)opts(k,LISTS[k],b[k]||'');
@@ -310,7 +364,19 @@ function openForm(b,to,note){
   $('inSeries').checked=b.inSeries??!!b.series;setStatus(b.status);rating=b.rating??null;
   $('ferr').textContent=note||'';$('ferr').className=note?'soft':'err';if(note)$('bf').prepend($('ferr'));else $('bf').insertBefore($('ferr'),$('cancel').parentNode);
   $('del').hidden=isNew;$('del').textContent='Delete this book';$('save').disabled=false;
+  spice=+b.spice||0;for(const k in TAGS)tags[k]=[...(b[k]||[])];$('hasRom').checked=b.hasRom??!!(spice||Object.keys(TAGS).some(k=>tags[k].length));document.querySelectorAll('.own input').forEach(i=>i.value='');drawTags();
   drawLock();sync();show('form');draft()}
+let spice=0;const tags={types:[],sport:[],tropes:[]};
+document.querySelectorAll('[data-tags]').forEach(d=>{const k=d.dataset.tags;d.insertAdjacentHTML('beforeend',`<div class="chips"></div><div class="own"><input aria-label="Add your own" placeholder="Add your own" maxlength="40" autocomplete="off"><button type="button">Add</button></div>`);
+  const i=d.querySelector('input'),add=()=>{const v=i.value.replace(/[,\s]+/g,' ').trim();if(!v)return i.focus();const o=tagList(k).find(x=>x.toLowerCase()===v.toLowerCase())||v;if(!tags[k].includes(o))tags[k].push(o);i.value='';drawTags();draft()};
+  d.querySelector('.own button').onclick=add;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+  d.querySelector('.chips').onclick=e=>{const v=e.target.dataset.t;if(!v)return;tags[k]=tags[k].includes(v)?tags[k].filter(x=>x!==v):[...tags[k],v];drawTags();draft()}});
+const tagList=k=>[...new Set([...TAGS[k],...books.flatMap(b=>b[k]||[]).sort((a,b)=>a.localeCompare(b)),...tags[k]])];
+function drawTags(){$('romBox').hidden=!$('hasRom').checked;
+  document.querySelectorAll('[data-tags]').forEach(d=>{const k=d.dataset.tags;d.querySelector('.chips').innerHTML=tagList(k).map(t=>`<button type="button" data-t="${esc(t)}" aria-pressed="${tags[k].includes(t)}">${esc(t)}</button>`).join('');if(k==='sport')d.hidden=!tags.types.includes('Sports')});
+  $('spice').innerHTML=[1,2,3,4,5].map(i=>`<button type="button" data-s="${i}" aria-pressed="${i===spice}" aria-label="Spice level ${i}: ${SPICE[i]}">${pepSvg(i<=spice)}</button>`).join('');$('spTxt').textContent=(spice?spice+'. ':'')+SPICE[spice]}
+$('spice').onclick=e=>{const t=e.target.closest('[data-s]');if(!t)return;const n=+t.dataset.s;spice=spice===n?0:n;drawTags();draft()};
+$('hasRom').onchange=drawTags;
 function drawLock(){const L=cur.lock,on=L.length>0;$('locked').hidden=!on;$('typed').hidden=on&&['title','author','isbn'].every(k=>L.includes(k));
   ['title','author','isbn'].forEach(k=>$(k).parentNode.hidden=L.includes(k));
   if(on)$('locked').innerHTML=cover({title:$('title').value,cover:cur.cover},78,-3)+`<div>${L.map(k=>`<div class="lk">${k==='title'?`<h3>${esc($(k).value)}</h3>`:`<span>${k==='isbn'?'ISBN ':''}${esc($(k).value)}</span>`}${LOCK}</div>`).join('')}<button type="button" class="txt" id="unlock" style="justify-self:start;font-size:14px;padding:0">Something wrong? Unlock</button></div>`}
@@ -327,7 +393,7 @@ $('serChips').onclick=e=>{if(e.target.tagName==='BUTTON'){$('series').value=e.ta
 $('recBy').onchange=()=>{sync();if($('recBy').value===NEW)$('recNew').focus()};$('hasRec').onchange=()=>{sync();if($('hasRec').checked&&$('recBy').value===NEW)$('recNew').focus()};
 document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{$(b.dataset.clear).value='';sync();draft()});
 ['started','finished','inSeries','series'].forEach(i=>{$(i).addEventListener('input',sync);$(i).addEventListener('change',sync)});
-function readForm(){const b={...cur,rating,status:getStatus()};TEXT.forEach(k=>b[k]=$(k).value.trim());for(const k in LISTS)b[k]=$(k).value;b.recBy=$('recBy').value===NEW?'':$('recBy').value;b.recNew=$('recBy').value===NEW?$('recNew').value.trim():null;b.inSeries=$('inSeries').checked;b.hasRec=$('hasRec').checked;return b}
+function readForm(){const b={...cur,rating,status:getStatus()};TEXT.forEach(k=>b[k]=$(k).value.trim());for(const k in LISTS)b[k]=$(k).value;b.recBy=$('recBy').value===NEW?'':$('recBy').value;b.recNew=$('recBy').value===NEW?$('recNew').value.trim():null;b.inSeries=$('inSeries').checked;b.hasRec=$('hasRec').checked;b.hasRom=$('hasRom').checked;b.spice=spice;for(const k in TAGS)b[k]=[...tags[k]];return b}
 /* keeps a half-finished form if the phone closes the page */
 const draft=()=>{if(page==='form')try{LS.set('draft.v1',readForm())}catch{}},dropDraft=()=>{LS.del('draft.v1')};
 $('bf').addEventListener('input',draft);$('bf').addEventListener('change',draft);
@@ -336,7 +402,7 @@ $('cancel').onclick=()=>{const p=cur.id?(books.find(b=>b.id===cur.id)?.status===
 $('bf').onsubmit=async e=>{e.preventDefault();const b=readForm(),bad=(m,i)=>{$('ferr').className='err';$('bf').insertBefore($('ferr'),$('cancel').parentNode);$('ferr').textContent=m;if(i)$(i).focus()};
   if(!b.title)return bad('Add a title first.','title');
   if(b.started&&b.finished&&b.finished<b.started)return bad('The finish date is before the start date.');
-  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.recNew;delete b.hasRec;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
+  if(b.recNew)b.recBy=b.recNew;if(!b.hasRec)b.recBy='';delete b.recNew;delete b.hasRec;if(!b.hasRom){b.spice=0;for(const k in TAGS)b[k]=[]}if(!b.types.includes('Sports'))b.sport=[];delete b.hasRom;if(!b.inSeries)b.series=b.seriesNo='';delete b.inSeries;
   if(b.status==='Reading'){b.finished='';b.rating=null;b.review=b.recommend=''}
   b.id=b.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);b.created=b.created||Date.now();
   $('save').disabled=true;try{await store.put(b);books=await store.all();$('q2').value='';$('hits').innerHTML='';$('msg').textContent='';$('more').hidden=true;$('hand').textContent='Enter by hand';hits=[];pick=null;if(b.status!=='Reading')libYear=(b.finished||'').slice(0,4)||'none';leave(b.status==='Reading'?'main':'lib')}
@@ -348,13 +414,13 @@ $('del').onclick=async()=>{if($('del').textContent!=='Tap again to delete for go
 let libYear='',view=LS.get('view')==='list'?'list':'covers';
 function drawLib(){
   const past=books.filter(b=>b.status!=='Reading').sort(byEnd),now=today().slice(0,4),yOf=b=>(b.finished||'').slice(0,4)||'none';
-  const ys=[...new Set([now,...past.map(yOf)])].sort((a,b)=>a==='none'?1:b==='none'?-1:b.localeCompare(a));if(!ys.includes(libYear))libYear=now;
-  const l=past.filter(b=>yOf(b)===libYear),read=l.filter(b=>b.status==='Finished'),quit=l.filter(b=>b.status!=='Finished'),n=plural(read.length,'book');
-  $('lh').textContent=libYear===now?`You’ve read ${n} this year`:libYear==='none'?'Books with no finish date':`You read ${n} in ${libYear}`;
-  $('years').innerHTML=ys.length>1?ys.map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===libYear}">${y==='none'?'No date':y}</button>`).join(''):'';
+  const ys=[...new Set([now,...past.map(yOf)])].sort((a,b)=>a==='none'?1:b==='none'?-1:b.localeCompare(a));if(ys.length>1)ys.push('all');if(!ys.includes(libYear))libYear=now;
+  const l=past.filter(b=>libYear==='all'||yOf(b)===libYear),read=l.filter(b=>b.status==='Finished'),quit=l.filter(b=>b.status!=='Finished'),n=plural(read.length,'book');
+  $('lh').textContent=libYear===now?`You’ve read ${n} this year`:libYear==='all'?`You’ve read ${n} in all`:libYear==='none'?'Books with no finish date':`You read ${n} in ${libYear}`;
+  $('years').innerHTML=ys.length>1?ys.map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===libYear}">${y==='none'?'No date':y==='all'?'All':y}</button>`).join(''):'';
   $('views').hidden=!l.length;document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
-  const grid=x=>view==='covers'?`<div class="row3">${x.map((b,i)=>`<button type="button" class="open" data-open="${esc(b.id)}" aria-label="${esc(b.title)}">${cover(b,92,[-2,1,-1,2,-2,1,-1,2,-2][i%9])}${stars(b.rating,15)}</button>`).join('')}</div>`
-    :`<div class="list" style="gap:10px">${x.map(b=>{const d=span(b.started,b.finished);return`<button type="button" class="card li" data-open="${esc(b.id)}">${cover(b,46,0)}<span><b>${esc(b.title)}</b><span>${esc(b.author)}</span>${stars(b.rating,15)}<span class="soft">${[b.finished?nice(b.finished):'',d?plural(d,'day'):''].filter(Boolean).join(', ')}</span></span></button>`}).join('')}</div>`;
+  const grid=x=>view==='covers'?`<div class="row3">${x.map((b,i)=>`<button type="button" class="open" data-open="${esc(b.id)}" aria-label="${esc(b.title)}">${cover(b,92,[-2,1,-1,2,-2,1,-1,2,-2][i%9])}${stars(b.rating,15)}${peppers(b.spice,16)}</button>`).join('')}</div>`
+    :`<div class="list" style="gap:10px">${x.map(b=>{const d=span(b.started,b.finished);return`<button type="button" class="card li" data-open="${esc(b.id)}">${cover(b,46,0)}<span><b>${esc(b.title)}</b><span>${esc(b.author)}</span>${stars(b.rating,15)}${peppers(b.spice,16)}<span class="soft">${[b.finished?nice(b.finished):'',d?plural(d,'day'):''].filter(Boolean).join(', ')}</span></span></button>`}).join('')}</div>`;
   $('shelf').innerHTML=(read.length?grid(read):'')+(quit.length?`<h2>Didn’t finish</h2>${grid(quit)}`:'')||'<div class="card">Nothing here yet. When you finish a book, its cover goes on this page.</div>'}
 $('years').onclick=e=>{if(e.target.dataset.y){libYear=e.target.dataset.y;drawLib()}};
 $('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;try{LS.set('view',view)}catch{}drawLib()}};
@@ -363,7 +429,7 @@ $('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;try{LS.set
 document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>show('set'));
 function drawSet(){const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
   $('setGo').textContent=c?'Save changes':n?`Connect and send my ${plural(n,'book')}`:'Connect';$('setFresh').hidden=!!c||!n;
-  $('setNow').hidden=$('setOff').hidden=!c;$('setOff').textContent='Disconnect this device';if(c&&!$('shUrl').value){$('shUrl').value=c.url;$('shPw').value=c.pw}}
+  $('setNow').hidden=$('setOff').hidden=!c;$('setOff').textContent='Disconnect this device';if(!$('gbKey').value)$('gbKey').value=gkey();if(c&&!$('shUrl').value){$('shUrl').value=c.url;$('shPw').value=c.pw}}
 async function connect(fresh){
   const url=$('shUrl').value.trim(),pw=$('shPw').value,er=m=>$('setErr').textContent=m,had=cfg();er('');
   if(!/^https:\/\/script\.google\.com\/(a\/)?macros\/.+\/exec$/.test(url))return er('That isn’t the right address. It starts with https://script.google.com/macros/ and ends with /exec.');
@@ -374,10 +440,16 @@ async function connect(fresh){
     LS.set('sheet.v1',{url,pw});trouble='';await sync2();if(!trouble&&!had)show('main')}
   catch(e){er({password:'Your Sheet didn’t accept that password. Check it against the one in your script.',offline:'You’re offline. Try again when you have a signal.',reach:'The app couldn’t reach your Sheet. In your script’s deployment, check that “Who has access” is set to Anyone.'}[e.why]||'Your script had a problem'+(e.detail?': '+e.detail:'.'))}
   $('setGo').disabled=$('setFresh').disabled=false;drawSet()}
+$('gbForm').onsubmit=async e=>{e.preventDefault();const k=$('gbKey').value.trim(),old=gkey(),m=(t,bad)=>{$('gbMsg').className=bad?'err':'';$('gbMsg').textContent=t};
+  if(!k){LS.del('gbkey.v1');return m('No key saved. The app will use Open Library only.')}
+  $('gbGo').disabled=true;m('Testing the key…');LS.set('gbkey.v1',k);
+  try{const r=await google('',{q:'isbn:9780063568006'});m(r.totalItems?'It works. New books will show up in your searches.':'The key works, but the test book wasn’t found.')}
+  catch(x){old?LS.set('gbkey.v1',old):LS.del('gbkey.v1');const c=(x.message.match(/\d{3}/)||[''])[0];m(c==='400'?'Google says that key isn’t valid. Copy it again.':c==='403'?'Google blocked the key. Check that the Books API is turned on and that your github.io address is allowed.':c==='429'?'That key has hit its limit for today.':'Couldn’t reach Google Books. Try again.',1)}
+  $('gbGo').disabled=false};
 $('setForm').onsubmit=e=>{e.preventDefault();connect(false)};$('setFresh').onclick=()=>connect(true);
 $('setNow').onclick=()=>{$('setState').textContent='Updating…';sync2()};
 $('setOff').onclick=()=>{const n=pend().length;if(!/^Tap again/.test($('setOff').textContent)){$('setOff').textContent=n?`Tap again to disconnect and lose ${plural(n,'unsent change')}`:'Tap again. Your Sheet keeps every book.';return}
-  ['sheet.v1','pending.v1','books.v1','draft.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
+  ['sheet.v1','pending.v1','books.v1','draft.v1','tagwait.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
 
 /* ---------- start ---------- */
 try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* asks the browser not to clear saved books */
