@@ -226,7 +226,8 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
     <p>Makes a table of every book’s details and tags, with a column listing what’s missing. Your ratings, reviews, spice levels, recommendations and reading dates are left out.</p>
     <p id="expMsg" role="status" class="soft" hidden></p>
     <button type="button" class="btn go" id="expGo"></button>
-    <button type="button" class="btn" id="fixGo">Load a file</button><input type="file" id="fixFile" accept=".json,application/json" hidden><p id="fixMsg" role="status" hidden></p><p id="fillMsg" role="status" class="soft" hidden></p></div>
+    <button type="button" class="btn" id="fixGo">Load a file</button><input type="file" id="fixFile" accept=".json,application/json" hidden><p id="fixMsg" role="status" hidden></p></div>
+  <div class="card" style="display:grid;gap:14px"><h2>Fill in what’s missing</h2><p>Looks up covers, ISBNs, publishers, page counts, first published years, genres and series numbers for any book missing them. It only fills blanks.</p><button type="button" class="btn go" id="misGo" hidden></button><p id="fillMsg" role="status" style="font-weight:700" hidden></p><details id="misBox" hidden><summary id="misSum" style="font-weight:700;min-height:44px;cursor:pointer"></summary><div id="misList" style="display:grid;gap:4px"></div></details></div>
   <div class="card" style="display:grid;gap:14px"><h2>Dates and reviews</h2>
     <p>Clear dates you made up. You pick the books, and they move to “Not sure when”.</p>
     <button type="button" class="btn" id="dtGo">Clear made-up dates</button>
@@ -486,12 +487,13 @@ async function blurbsFor(b){const t=splitSeries(b.title||'').title,last=lastName
   const O=async()=>{const w=arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title:t,fields:FIELDS,limit:6}))).docs).map(fromWork).find(x=>same(x.title)===same(t)&&(!last||same(x.author).includes(last)));if(w){const d=await getJSON(OL+w.key+'.json');out.push(textOf(str(d.description?.value||d.description)))}};
   await Promise.allSettled([G(),O()]);return out.filter(Boolean)}
 /* ---------- the ebook or audiobook edition of a book, when a catalog clearly lists one ---------- */
+const workOf=async(t,last)=>arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title:t,...(last?{author:last}:{}),fields:FIELDS,limit:10}))).docs).map(fromWork).filter(x=>plain(x.title)===plain(t)&&(!last||same(x.author).split(' ').includes(last))&&!foreign(x)).sort((a,b)=>arr(b.years).length-arr(a.years).length)[0]||null;
 async function findKind(kind,b){const t=splitSeries(b.title||'').title,last=lastName(b.author),jobs=[];
   const ok=c=>c.isbn&&c.format===kind;
   if(kind==='Ebook'&&gkey())jobs.push(google('',{q:'intitle:"'+t.replace(/"/g,'')+'"'+(last?' inauthor:'+last:''),filter:'ebooks',maxResults:20,langRestrict:'en'}).then(r=>arr(r.items).filter(v=>v.saleInfo?.isEbook).map(fromGoogle).filter(c=>ok(c)&&!foreign(c)&&plain(c.title)===plain(t)&&(!last||same(c.author).includes(last)))));
-  jobs.push((async()=>{let key=/^\/works\//.test(b.key||b.workKey||'')?b.key||b.workKey:'';if(!key)key=arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title:t,fields:FIELDS,limit:6}))).docs).map(fromWork).find(x=>same(x.title)===same(t)&&(!last||same(x.author).includes(last)))?.key;if(!key)return[];
+  jobs.push((async()=>{let key=/^\/works\//.test(b.key||b.workKey||'')?b.key||b.workKey:'';if(!key)key=(await workOf(t,last))?.key;if(!key)return[];
     return arr((await getJSON(`${OL}${key}/editions.json?limit=100`)).entries).map(fromEdition).filter(c=>c.eng&&ok(c))})());
-  const done=await Promise.allSettled(jobs);return done.flatMap(d=>d.status==='fulfilled'?d.value:[])[0]||null}
+  const done=await Promise.allSettled(jobs),full=c=>['publisher','pages','cover'].filter(k=>c[k]).length;return done.flatMap(d=>d.status==='fulfilled'?d.value:[]).sort((a,b)=>full(b)-full(a))[0]||null}
 async function findFacts(book){
   const labels=[...(book.labels||[])],blurbs=[],Y=[],yr=(x,w)=>{const y=+(String(x||'').match(/\b(1[5-9]\d\d|20\d\d)\b/)||[0])[0];if(y&&y>=(book.floor||0)&&y<=+today().slice(0,4)+1)Y.push({y,w})};
   if(book.origYear)yr(book.origYear,1);
@@ -970,19 +972,35 @@ function showNew(d){const have=x=>books.some(b=>plain(b.title)===plain(x.title)&
   $('fixes').innerHTML=fixes.map((f,i)=>{const x=f.add,g=str(x.group)||x.author,h=g!==last?`<div class="stack" style="gap:6px"><h2>${esc(g)}</h2><button type="button" class="txt" data-grp="${++n}" style="justify-self:start;padding:0;min-height:36px">Untick all of these</button></div>`:'';last=g;
     return h+`<label class="card fix"><input type="checkbox" ${x.maybe?'':'checked'} data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(x.title)}</b><span>${[x.origYear,x.series?x.series+(x.seriesNo?' '+x.seriesNo:''):'',x.names].filter(Boolean).map(esc).join(' · ')}</span><span class="soft">${[...arr(x.period),...arr(x.types).filter(t=>t!=='Historical'),...arr(x.tropes)].map(esc).join(', ')}</span>${x.why?`<span class="soft">${esc(x.why)}</span>`:''}</span></label>`}).join('');countFix();show('fix')}
 $('fixes').addEventListener('click',e=>{const g=e.target.dataset.grp;if(!g)return;const l=[...document.querySelectorAll(`[data-g="${g}"]`)],on=!l.some(c=>c.checked);l.forEach(c=>c.checked=on);e.target.textContent=on?'Untick all of these':'Tick all of these';countFix()});
-/* fills in covers, ebook ISBNs and pages for added books, a few seconds each. It picks up where it left off if the app closes. */
+/* fills in blank details, a few seconds a book. It never changes anything already filled in, and picks up where it left off if the app closes. */
+const lacks=b=>[['cover','Cover'],['isbn','ISBN'],['publisher','Publisher'],['pages','Pages'],['origYear','First published'],['genre','Genre']].filter(([k])=>!b[k]).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
+async function missingFor(b){const set={},take=(c,ks)=>{if(c)for(const k of ks)if(c[k]&&!b[k]&&!set[k])set[k]=c[k]},need=k=>!b[k]&&!set[k],P=['publisher','pubDate','pages','cover'],t=splitSeries(b.title||'').title,last=lastName(b.author),go=async f=>{try{await f()}catch{}};
+  const n=isbnOf(b.isbn||'');
+  /* your own copy first, by its ISBN */
+  if(n&&P.some(need)){await go(async()=>take(fromEdition(await getJSON(`${OL}/isbn/${n}.json`)),P));if(gkey()&&P.some(need))await go(async()=>take(arr((await google('',{q:'isbn:'+n})).items).map(fromGoogle)[0],P))}
+  /* no ISBN: an ebook or audiobook edition. A print copy could be any printing, so its ISBN isn't guessed */
+  if(!n&&['Ebook','Audiobook'].includes(b.format))await go(async()=>take(await findKind(b.format,b),['isbn',...P]));
+  /* whatever is left comes from the book's other editions */
+  if(['publisher','pages','cover','origYear'].some(need))await go(async()=>{const w=await workOf(t,last);if(!w)return;take(w,['cover','pages','origYear']);
+    if(need('publisher')||need('pages')){const l=arr((await getJSON(`${OL}${w.key}/editions.json?limit=100`)).entries).map(fromEdition).filter(e=>e.eng),c={};l.forEach(e=>{if(e.publisher)c[e.publisher]=(c[e.publisher]||0)+1});take({publisher:Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0],pages:l.find(e=>e.pages)?.pages},['publisher','pages'])}});
+  if(gkey()&&['publisher','pages','cover'].some(need))await go(async()=>{for(const c of arr((await google('',{q:'intitle:"'+t.replace(/"/g,'')+'"'+(last?' inauthor:'+last:''),maxResults:20,langRestrict:'en'})).items).map(fromGoogle).filter(c=>plain(c.title)===plain(t)&&(!last||same(c.author).includes(last))&&!foreign(c)))take(c,['publisher','pages','cover'])});
+  if(need('origYear')||need('genre')||b.series&&need('seriesNo'))await go(async()=>{const x=await findFacts({...b,...set});take({origYear:x.year,genre:x.genre,seriesNo:x.series&&strip(x.series.name)===strip(b.series||'')?x.series.no:''},['origYear','genre','seriesNo'])});
+  return set}
 let filling=false;const fillQ=()=>LS.get('fill.v1')||[];
-function fillNote(){const n=fillQ().length;$('fillMsg').textContent=n?`Finding covers and ISBNs. ${plural(n,'book')} to go. You can keep using the app.`:'';$('fillMsg').hidden=!n}
-async function fillIn(){if(filling)return;filling=true;let bad=0;
+function fillNote(){const n=fillQ().length,l=books.filter(b=>lacks(b).length),d=LS.get('filled.v1');$('misGo').hidden=!!n||!l.length;$('misGo').textContent=`Look up details for ${plural(l.length,'book')}`;
+  $('fillMsg').textContent=n?`Looking things up. ${plural(n,'book')} to go. You can keep using the app, just leave it open.`:d?`Done. Filled in ${plural(d.n,'detail')} on ${plural(d.b,'book')}.`:l.length?'':'Nothing is missing.';$('fillMsg').hidden=!$('fillMsg').textContent;
+  $('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button>`).join('')}
+$('misGo').onclick=()=>{LS.del('filled.v1');LS.set('fill.v1',books.filter(b=>lacks(b).length).map(b=>b.id));fillNote();fillIn()};
+async function fillIn(){if(filling)return;filling=true;let bad=0,alive=false;const tries={};
   while(fillQ().length&&navigator.onLine!==false&&bad<4){const id=fillQ()[0],b=(await store.all()).find(x=>x.id===id);fillNote();
-    if(b&&!(b.cover&&b.isbn)){const set={},was=netBad;
-      try{const c=['Ebook','Audiobook'].includes(b.format)?await findKind(b.format,b):null;if(c)for(const k of['isbn','cover','pages','publisher','pubDate'])if(c[k])set[k]=c[k]}catch{}
-      if(!set.cover||!set.pages)try{const l=arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title:b.title,author:lastName(b.author),fields:FIELDS,limit:6}))).docs).map(fromWork).find(x=>plain(x.title)===plain(b.title)&&same(x.author).includes(lastName(b.author)));if(l){set.cover||=l.cover;set.pages||=l.pages}}catch{}
-      if(netBad>was){bad++;LS.set('fill.v1',[...fillQ().filter(x=>x!==id),id]);await new Promise(f=>setTimeout(f,(window.fillWait??900)*4*bad));continue}bad=0;
-      const now=(await store.all()).find(x=>x.id===id),add={};if(now)for(const k in set)if(set[k]&&!now[k])add[k]=set[k];if(now&&Object.keys(add).length){await store.put({...now,...add});books=await store.all();if(page==='lib')drawLib()}
-      await new Promise(f=>setTimeout(f,window.fillWait??900))}
+    if(b&&lacks(b).length){const was=netBad,set=await missingFor(b),now=(await store.all()).find(x=>x.id===id),add={};if(now)for(const k in set)if(set[k]&&!now[k])add[k]=String(set[k]);
+      if(Object.keys(add).length){await store.put({...now,...add});books=await store.all();const d=LS.get('filled.v1')||{n:0,b:0};LS.set('filled.v1',{n:d.n+Object.keys(add).length,b:d.b+1});if(page==='lib')drawLib()}
+      if(netBad>was&&(tries[id]=(tries[id]||0)+1)>2&&alive)bad=0;/* the catalogs work, this book just keeps failing, so move on */
+      else if(netBad>was){bad++;LS.set('fill.v1',[...fillQ().filter(x=>x!==id),id]);await new Promise(f=>setTimeout(f,(window.fillWait??900)*4*bad));continue}
+      else{bad=0;alive=true}
+      if(!LS.get('filled.v1'))LS.set('filled.v1',{n:0,b:0});await new Promise(f=>setTimeout(f,window.fillWait??900))}
     LS.set('fill.v1',fillQ().filter(x=>x!==id))}
-  filling=false;fillNote()}
+  filling=false;fillNote();if(fillQ().length&&bad>3)$('fillMsg').textContent=`The book catalogs stopped answering. ${plural(fillQ().length,'book')} to go. It’ll pick up again the next time you open the app.`}
 addEventListener('online',()=>fillIn());setTimeout(()=>{fillNote();fillIn()},2500);
 const picked=()=>[...document.querySelectorAll('[data-fix]')].filter(c=>c.checked).map(c=>fixes[c.dataset.fix]),countFix=()=>{const n=picked().length;$('fixYes').textContent=fixes[0]?.dates?`Clear dates for ${plural(n,'book')}`:`${fixes[0]?.add?'Add':'Change'} ${plural(n,'book')}`;$('fixYes').disabled=!n};
 $('fixes').onchange=countFix;$('fixNo').onclick=()=>{fixes=[];show('set')};
@@ -1012,7 +1030,7 @@ $('gbForm').onsubmit=async e=>{e.preventDefault();const k=$('gbKey').value.trim(
 $('setForm').onsubmit=e=>{e.preventDefault();connect(false)};$('setFresh').onclick=()=>connect(true);
 $('setNow').onclick=()=>{$('setState').textContent='Updating…';sync2()};
 $('setOff').onclick=()=>{const n=pend().length;if(!/^Tap again/.test($('setOff').textContent)){$('setOff').textContent=n?`Tap again to disconnect and lose ${plural(n,'unsent change')}`:'Tap again. Your Sheet keeps every book.';return}
-  ['sheet.v1','pending.v1','books.v1','draft.v1','tagwait.v1','fill.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
+  ['sheet.v1','pending.v1','books.v1','draft.v1','tagwait.v1','fill.v1','filled.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
 
 /* ---------- start ---------- */
 try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* asks the browser not to clear saved books */
