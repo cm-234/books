@@ -485,12 +485,14 @@ async function blurbsFor(b){const t=splitSeries(b.title||'').title,last=lastName
   await Promise.allSettled([G(),O()]);return out.filter(Boolean)}
 /* ---------- the ebook or audiobook edition of a book, when a catalog clearly lists one ---------- */
 const workOf=async(t,last)=>arr((await getJSON(OL+'/search.json?'+new URLSearchParams({title:t,...(last?{author:last}:{}),fields:FIELDS,limit:10}))).docs).map(fromWork).filter(x=>plain(x.title)===plain(t)&&(!last||same(x.author).split(' ').includes(last))&&!foreign(x)).sort((a,b)=>arr(b.years).length-arr(a.years).length)[0]||null;
-async function findKind(kind,b){const t=splitSeries(b.title||'').title,last=lastName(b.author),jobs=[];
-  const ok=c=>c.isbn&&c.format===kind;
-  if(kind==='Ebook'&&gkey())jobs.push(google('',{q:'intitle:"'+t.replace(/"/g,'')+'"'+(last?' inauthor:'+last:''),filter:'ebooks',maxResults:20,langRestrict:'en'}).then(r=>arr(r.items).filter(v=>v.saleInfo?.isEbook).map(fromGoogle).filter(c=>ok(c)&&!foreign(c)&&plain(c.title)===plain(t)&&(!last||same(c.author).includes(last)))));
-  jobs.push((async()=>{let key=/^\/works\//.test(b.key||b.workKey||'')?b.key||b.workKey:'';if(!key)key=(await workOf(t,last))?.key;if(!key)return[];
-    return arr((await getJSON(`${OL}${key}/editions.json?limit=100`)).entries).map(fromEdition).filter(c=>c.eng&&ok(c))})());
-  const done=await Promise.allSettled(jobs),full=c=>['publisher','pages','cover'].filter(k=>c[k]).length;return done.flatMap(d=>d.status==='fulfilled'?d.value:[]).sort((a,b)=>full(b)-full(a))[0]||null}
+/* the ISBN for the kind of copy you have. If that kind has none, a paperback's is used, then a hardcover's, then any other. sub marks a stand-in */
+async function findKind(kind,b){const t=splitSeries(b.title||'').title,last=lastName(b.author),L=[];
+  const rank=c=>c.format===kind?9:/paper|mass/i.test(c.shape||'')?5:c.format==='Print'?4:!c.format?3:c.format==='Ebook'?2:1,full=c=>['publisher','pages','cover'].filter(k=>c[k]).length;
+  const goog=x=>google('',{q:'intitle:"'+t.replace(/"/g,'')+'"'+(last?' inauthor:'+last:''),...x,maxResults:20,langRestrict:'en'}).then(r=>L.push(...arr(r.items).map(fromGoogle).filter(c=>c.isbn&&!foreign(c)&&plain(c.title)===plain(t)&&(!last||same(c.author).includes(last)))));
+  const open=async()=>{let key=/^\/works\//.test(b.key||b.workKey||'')?b.key||b.workKey:'';if(!key)key=(await workOf(t,last))?.key;if(key)L.push(...arr((await getJSON(`${OL}${key}/editions.json?limit=100`)).entries).map(fromEdition).filter(c=>c.eng&&c.isbn))};
+  await Promise.allSettled([open(),...(kind==='Ebook'&&gkey()?[goog({filter:'ebooks'})]:[])]);
+  if(gkey()&&!L.some(c=>c.format===kind))await goog({}).catch(()=>{});
+  const c=L.sort((a,b)=>rank(b)-rank(a)||full(b)-full(a))[0];return c?{...c,sub:c.format!==kind}:null}
 async function findFacts(book){
   const labels=[...(book.labels||[])],blurbs=[],Y=[],yr=(x,w)=>{const y=+(String(x||'').match(/\b(1[5-9]\d\d|20\d\d)\b/)||[0])[0];if(y&&y>=(book.floor||0)&&y<=+today().slice(0,4)+1)Y.push({y,w})};
   if(book.origYear)yr(book.origYear,1);
@@ -623,10 +625,10 @@ async function accept(from,btn){const b=pick;if(b.kind)delete b.kind;
   if(scanned&&b.isbn===scanned)b.format='Print';
   if(b.exact&&b.format)return accept2(from,btn);
   askKind(b,k=>{if(pick!==b)return;b.kind=k;return accept2('kind',t0)});const t0=$('kinds').querySelector('button')}
-/* swaps in the ebook or audiobook edition, or leaves the ISBN blank when none is listed */
+/* swaps in the ebook or audiobook edition. With none listed, the ISBN you already had stays, or another edition's is used */
 async function useKind(b){const k=b.kind;$('kindMsg').textContent=`Looking for the ${k.toLowerCase()}…`;$('kinds').querySelectorAll('button').forEach(x=>x.disabled=true);const typed=isbnOf(lastQ)&&b.isbn===isbnOf(lastQ);let c=null;
   if(!typed&&!(b.format===k&&b.isbn))try{c=await findKind(k,b)}catch{}
-  if(pick!==b||page!=='kind')return;b.format=k;if(c)for(const x of['isbn','publisher','pubDate','pages'])if(c[x])b[x]=c[x];if(!c&&!typed&&!(b.isbn&&b.wasKind===k))b.isbn='';ask(auto(b))}
+  if(pick!==b||page!=='kind')return;b.format=k;if(c)for(const x of['isbn','publisher','pubDate','pages'])if(c[x]&&!(c.sub&&b[x]))b[x]=c[x];ask(auto(b))}
 async function accept2(from,btn){const b=pick;
   if(b.src==='gb'){b.wasKind=b.format;btn.disabled=true;try{const d=fromGoogle(await google('/'+encodeURIComponent(b.key),{}));for(const k of['publisher','pubDate','pages','genre','fiction','series','seriesNo'])if(d[k])b[k]=d[k]}catch{}btn.disabled=false;if(pick!==b||page!==from)return}
   if(b.kind&&b.kind!=='Print')return useKind(b);if(b.kind)b.format='Print';
@@ -762,12 +764,12 @@ async function autoNames(known){const me=cur;if(!cur||LATER(getStatus())||$('nam
   if(!$('title').value.trim())return;cur.nmTried=true;$('nmMsg').textContent='Looking for names…';$('nmMsg').hidden=false;let l=[];const b={title:$('title').value,author:$('author').value};try{l=guessNames(await blurbsFor(b),b)}catch{}
   if(cur!==me)return;$('nmMsg').hidden=true;put(l)}
 $('nmAdd').onclick=()=>{drawNames($('nmAll').children.length+1);$('nmAll').lastElementChild.focus()};
-/* ---------- a print ISBN on an ebook is wrong, so it's cleared unless the catalog says it's an ebook or you typed it ---------- */
+/* ---------- changing the format looks for that kind's ISBN and keeps the old one if there isn't one ---------- */
 $('format').addEventListener('change',async()=>{const v=$('format').value,has=$('isbn').value,me=cur,say=t=>{$('ebMsg').textContent=t;$('ebMsg').hidden=!t};
   if(v==='Print'){if(cur.isbnWas){$('isbn').value=cur.isbnWas;cur.isbnWas='';cur.isbnFmt='Print'}say('');drawLock();return draft()}
-  if(!v||cur.isbnTouched||(has&&cur.isbnFmt===v))return;if(has&&cur.isbnFmt!=='Ebook'&&cur.isbnFmt!=='Audiobook')cur.isbnWas=has;$('isbn').value='';drawLock();if(!$('title').value.trim())return;
+  if(!v||cur.isbnTouched||(has&&cur.isbnFmt===v))return;if(has&&cur.isbnFmt!=='Ebook'&&cur.isbnFmt!=='Audiobook')cur.isbnWas=has;if(!$('title').value.trim())return;
   say(`Looking for the ${v.toLowerCase()} ISBN…`);let c=null;try{c=await findKind(v,{title:$('title').value,author:$('author').value})}catch{}
-  if(cur!==me||$('format').value!==v)return;if(c&&!cur.isbnTouched){$('isbn').value=c.isbn;cur.isbnFmt=v;say(`Changed to the ${v.toLowerCase()} ISBN. A book can have more than one, so check it if it matters to you.`)}else say(`No ${v.toLowerCase()} ISBN is listed for this book, so I left it blank.`);drawLock();draft()});
+  if(cur!==me||$('format').value!==v)return;if(cur.isbnTouched)return say('');if(c&&!c.sub){$('isbn').value=c.isbn;cur.isbnFmt=v;say(`Changed to the ${v.toLowerCase()} ISBN. A book can have more than one, so check it if it matters to you.`)}else{if(!$('isbn').value&&c){$('isbn').value=c.isbn;cur.isbnFmt='Print'}say($('isbn').value?`No ${v.toLowerCase()} ISBN is listed, so this is another edition’s.`:'No ISBN is listed for this book.')}drawLock();draft()});
 ['series','seriesNo','inSeries'].forEach(i=>$(i).addEventListener('input',()=>{if(cur)cur.serTouched=true}));
 $('serWeb').onclick=()=>{$('serWeb').href='https://www.google.com/search?'+new URLSearchParams({q:[$('title').value,$('author').value,'book series order'].filter(Boolean).join(' ')})};
 $('serChips').onclick=e=>{if(e.target.tagName==='BUTTON'){cur.serTouched=true;$('series').value=e.target.textContent;sync();draft();$('seriesNo').focus()}};
@@ -933,7 +935,7 @@ document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>show('set'));
 /* ---------- table of book details ----------
    Only the columns named here go in, so ratings, reviews and dates can't slip through. */
 const EXPORT=[['Title','title'],['Author','author'],['ISBN','isbn'],['Format','format'],['Source','source'],['Status','status'],['Type','fiction'],['Genre','genre'],['Series','series'],['Series number','seriesNo'],['First published','origYear'],['Edition date','pubDate'],['Publisher','publisher'],['Pages','pages'],['Romance type','types'],['Time period','period'],['Sport','sport'],['Tropes','tropes'],['Characters','names']];
-const gaps=b=>[['isbn','ISBN'],['format','Format'],['source','Source'],['fiction','Type'],['genre','Genre'],['origYear','First published'],['publisher','Publisher'],['pages','Pages']].filter(([k])=>!b[k]&&!(k==='isbn'&&b.format==='Ebook')).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
+const gaps=b=>[['isbn','ISBN'],['format','Format'],['source','Source'],['fiction','Type'],['genre','Genre'],['origYear','First published'],['publisher','Publisher'],['pages','Pages']].filter(([k])=>!b[k]).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
 function tableCsv(){const q=v=>{v=Array.isArray(v)?v.join(', '):String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
   const rows=[...books].sort((a,b)=>(a.author||'').localeCompare(b.author||'')||(a.title||'').localeCompare(b.title||'')).map(b=>[...EXPORT.map(([,k])=>b[k]),gaps(b),(b.lock||[]).length?'Looked up':'By hand',b.id]);
   return'\ufeff'+[[...EXPORT.map(x=>x[0]),'Missing','Added',"Book ID"],...rows].map(r=>r.map(q).join(',')).join('\r\n')}
@@ -958,17 +960,17 @@ $('fixFile').onchange=async()=>{const f=$('fixFile').files[0],say=t=>{$('fixMsg'
 const FIXP=$('fixP').textContent;
 /* ---------- adding a list of new books, with the same tick boxes ---------- */
 const NEWOK=['title','author','origYear','series','seriesNo','names','genre','fiction','format','source','isbn','publisher','pages','pubDate','review'];
-/* an ISBN from a file is used only for the kind of copy it belongs to */
-const fileIsbn=(x,f)=>str(x.isbn)||str(x.isbns?.[f]);
-function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));let up=[],nw=[],none=[];
+/* the ISBN for your kind of copy, or another edition's if that kind has none */
+const fileIsbn=(x,f)=>str(x.isbn)||str(x.isbns?.[f])||str(x.isbns?.Print)||str(Object.values(x.isbns||{})[0]);
+function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));let up=[],nw=[];
   for(const x of arr(d.books)){if(!str(x?.title)||!str(x.author))continue;const b=own(x);if(!b){if(!x.onlyUpdate)nw.push({add:x,title:x.title});continue}
     /* already yours: blanks get filled and tags get added, nothing you wrote changes */
     const set={};for(const k of NEWOK)if(FIXABLE[k]&&k!=='isbn'&&k!=='title'&&k!=='author'&&k!=='format'&&x[k]!=null&&String(x[k])&&!flat2(b[k]))set[k]=String(x[k]);
-    if(x.noIsbn&&!b.isbn&&b.format==='Ebook')none.push(b.id);const n=fileIsbn(x,b.format);if(n&&!b.isbn)set.isbn=n;if(+x.spice&&!+b.spice)set.spice=Math.min(5,+x.spice);
+    const n=fileIsbn(x,b.format);if(n&&!b.isbn)set.isbn=n;if(+x.spice&&!+b.spice)set.spice=Math.min(5,+x.spice);
     for(const k in TAGS){const all=[...new Set([...arr(b[k]),...(k==='period'&&arr(b[k]).length?[]:arr(x[k]).map(String))])];if(all.length>arr(b[k]).length)set[k]=all}
     if(Object.keys(set).length)up.push({id:b.id,title:b.title,set})}
-  if(none.length){markNo(none);fillNote()}fixes=[...up,...nw];
-  if(!fixes.length){$('fixMsg').textContent=none.length?`Done. ${plural(none.length,'book')} marked as having no ISBN.`:'You already have every book in that file, with nothing left to fill in.';$('fixMsg').hidden=false;return}
+  fixes=[...up,...nw];
+  if(!fixes.length){$('fixMsg').textContent='You already have every book in that file, with nothing left to fill in.';$('fixMsg').hidden=false;return}
   $('fixH').textContent=nw.length?'Books to add':'Check these changes';$('fixP').textContent=FIXP;$('newBox').hidden=!nw.length;$('newKind').hidden=!nw.some(f=>!f.add.format);$('newFmt').value=$('newSrc').value='';let last='',n=0;
   const head=g=>g===last?'':(last=g,`<div class="stack" style="gap:6px"><h2>${esc(g)}</h2><button type="button" class="txt" data-grp="${++n}" style="justify-self:start;padding:0;min-height:36px">Untick all of these</button></div>`);
   $('fixes').innerHTML=fixes.map((f,i)=>{if(!f.add)return head('Already in your library')+`<label class="card fix"><input type="checkbox" checked data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(f.title)}</b>${Object.keys(f.set).map(k=>`<span>${FIXABLE[k]}: <b>${esc(flat2(f.set[k]))}</b></span>`).join('')}</span></label>`;
@@ -976,15 +978,14 @@ function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&
     return h+`<label class="card fix"><input type="checkbox" ${x.maybe?'':'checked'} data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(x.title)}</b><span>${[x.origYear,x.series?x.series+(x.seriesNo?' '+x.seriesNo:''):'',x.names].filter(Boolean).map(esc).join(' · ')}</span><span class="soft">${[...arr(x.period),...arr(x.types).filter(t=>t!=='Historical'),...arr(x.tropes)].map(esc).join(', ')}${+x.spice?`. Spice ${+x.spice}`:''}</span>${x.review?`<span>${esc(x.review)}</span>`:''}${x.why?`<span class="soft">${esc(x.why)}</span>`:''}</span></label>`}).join('');countFix();show('fix')}
 $('fixes').addEventListener('click',e=>{const g=e.target.dataset.grp;if(!g)return;const l=[...document.querySelectorAll(`[data-g="${g}"]`)],on=!l.some(c=>c.checked);l.forEach(c=>c.checked=on);e.target.textContent=on?'Untick all of these':'Tick all of these';countFix()});
 /* fills in blank details, a few seconds a book. It never changes anything already filled in, and picks up where it left off if the app closes. */
-/* Kindle-only books never got an ISBN, so you can mark them and the app stops asking */
-const noIsbn=()=>LS.get('noisbn.v1')||[],markNo=ids=>LS.set('noisbn.v1',[...new Set([...noIsbn(),...ids])]);
-const lacks=b=>[['cover','Cover'],['isbn','ISBN'],['publisher','Publisher'],['pages','Pages'],['origYear','First published'],['genre','Genre']].filter(([k])=>!b[k]&&!(k==='isbn'&&noIsbn().includes(b.id))).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
+LS.del('noisbn.v1');
+const lacks=b=>[['cover','Cover'],['isbn','ISBN'],['publisher','Publisher'],['pages','Pages'],['origYear','First published'],['genre','Genre']].filter(([k])=>!b[k]).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
 async function missingFor(b){const set={},take=(c,ks)=>{if(c)for(const k of ks)if(c[k]&&!b[k]&&!set[k])set[k]=c[k]},need=k=>!b[k]&&!set[k],P=['publisher','pubDate','pages','cover'],t=splitSeries(b.title||'').title,last=lastName(b.author),go=async f=>{try{await f()}catch{}};
   const n=isbnOf(b.isbn||'');
   /* your own copy first, by its ISBN */
   if(n&&P.some(need)){await go(async()=>take(fromEdition(await getJSON(`${OL}/isbn/${n}.json`)),P));if(gkey()&&P.some(need))await go(async()=>take(arr((await google('',{q:'isbn:'+n})).items).map(fromGoogle)[0],P))}
-  /* no ISBN: an ebook or audiobook edition. A print copy could be any printing, so its ISBN isn't guessed */
-  if(!n&&['Ebook','Audiobook'].includes(b.format))await go(async()=>take(await findKind(b.format,b),['isbn',...P]));
+  /* no ISBN: your kind of copy first, then any other edition */
+  if(!n)await go(async()=>take(await findKind(b.format||'Print',b),['isbn',...P]));
   /* whatever is left comes from the book's other editions */
   if(['publisher','pages','cover','origYear'].some(need))await go(async()=>{const w=await workOf(t,last);if(!w)return;take(w,['cover','pages','origYear']);
     if(need('publisher')||need('pages')){const l=arr((await getJSON(`${OL}${w.key}/editions.json?limit=100`)).entries).map(fromEdition).filter(e=>e.eng),c={};l.forEach(e=>{if(e.publisher)c[e.publisher]=(c[e.publisher]||0)+1});take({publisher:Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0],pages:l.find(e=>e.pages)?.pages},['publisher','pages'])}});
@@ -994,8 +995,7 @@ async function missingFor(b){const set={},take=(c,ks)=>{if(c)for(const k of ks)i
 let filling=false;const fillQ=()=>LS.get('fill.v1')||[];
 function fillNote(){const n=fillQ().length,l=books.filter(b=>lacks(b).length),d=LS.get('filled.v1');$('misGo').hidden=!!n||!l.length;$('misGo').textContent=`Look up details for ${plural(l.length,'book')}`;
   $('fillMsg').textContent=n?`Looking things up. ${plural(n,'book')} to go. You can keep using the app, just leave it open.`:d?`Done. Filled in ${plural(d.n,'detail')} on ${plural(d.b,'book')}.`:'';$('fillMsg').hidden=!$('fillMsg').textContent;
-  $('misCard').hidden=!n&&!l.length&&!d;$('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button>${b.isbn||noIsbn().includes(b.id)?'':`<button type="button" class="btn" data-noisbn="${esc(b.id)}" aria-label="${esc(b.title)} has no ISBN" style="flex:none;width:auto;padding:0 14px;min-height:44px;font-size:15px">Has none</button>`}</div>`).join('')}
-$('misList').addEventListener('click',e=>{const t=e.target.closest('[data-noisbn]');if(t){markNo([t.dataset.noisbn]);fillNote()}});
+  $('misCard').hidden=!n&&!l.length&&!d;$('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button></div>`).join('')}
 $('misGo').onclick=()=>{LS.del('filled.v1');LS.set('fill.v1',books.filter(b=>lacks(b).length).map(b=>b.id));fillNote();fillIn()};
 async function fillIn(){if(filling)return;filling=true;let bad=0,alive=false;const tries={};
   while(fillQ().length&&navigator.onLine!==false&&bad<4){const id=fillQ()[0],b=(await store.all()).find(x=>x.id===id);fillNote();
