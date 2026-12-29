@@ -205,9 +205,10 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
 </section>
 <section class="page" id="p-set" hidden>
   <h1>Settings</h1>
+  <p id="setState" role="status" style="font-weight:700"></p>
+  <details id="conBox"><summary style="font-weight:700;min-height:44px;cursor:pointer">Sheet and Google key</summary><div class="stack">
   <form class="card" id="setForm" novalidate style="display:grid;gap:14px">
     <h2>Your Google Sheet</h2>
-    <p id="setState" role="status" style="font-weight:700"></p>
     <div><label for="shUrl">Web app address</label><input id="shUrl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/…/exec"></div>
     <div><label for="shPw">Script password</label><input id="shPw" type="password" autocomplete="off"></div>
     <p class="soft">Both are kept only on this device.</p>
@@ -221,18 +222,14 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
     <div><label for="gbKey">Google Books key</label><input id="gbKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <p id="gbMsg" role="status"></p>
     <button class="btn go" id="gbGo">Save key</button>
-  </form>
-  <div class="card" style="display:grid;gap:14px"><h2>Check your book details</h2>
-    <p>Makes a table of every book’s details and tags, with a column listing what’s missing. Your ratings, reviews, spice levels, recommendations and reading dates are left out.</p>
-    <p id="expMsg" role="status" class="soft" hidden></p>
-    <button type="button" class="btn go" id="expGo"></button>
-    <button type="button" class="btn" id="fixGo">Load a file</button><input type="file" id="fixFile" accept=".json,application/json" hidden><p id="fixMsg" role="status" hidden></p></div>
-  <div class="card" style="display:grid;gap:14px"><h2>Fill in what’s missing</h2><p>Looks up covers, ISBNs, publishers, page counts, first published years, genres and series numbers for any book missing them. It only fills blanks.</p><button type="button" class="btn go" id="misGo" hidden></button><p id="fillMsg" role="status" style="font-weight:700" hidden></p><details id="misBox" hidden><summary id="misSum" style="font-weight:700;min-height:44px;cursor:pointer"></summary><div id="misList" style="display:grid;gap:4px"></div></details></div>
-  <div class="card" style="display:grid;gap:14px"><h2>Dates and reviews</h2>
-    <p>Clear dates you made up. You pick the books, and they move to “Not sure when”.</p>
-    <button type="button" class="btn" id="dtGo">Clear made-up dates</button>
-    <p>Save your romance reviews as a file to send to Claude for editing. It has titles, authors, characters, tags and reviews. No ratings or dates.</p>
+  </form></div></details>
+  <div class="card" style="display:grid;gap:14px"><h2>Files</h2>
+    <p>Load a file from Claude to add or change books. You see everything before it saves.</p>
+    <button type="button" class="btn go" id="fixGo">Load a file</button><input type="file" id="fixFile" accept=".json,application/json" hidden><p id="fixMsg" role="status" hidden></p>
+    <p>Export a table of every book’s details, without your ratings, reviews, spice levels or dates. Or export just your romance reviews.</p>
+    <button type="button" class="btn" id="expGo"></button><p id="expMsg" role="status" class="soft" hidden></p>
     <button type="button" class="btn" id="rvGo">Export my reviews</button><p id="rvMsg" role="status" class="soft" hidden></p></div>
+  <div class="card" id="misCard" style="display:grid;gap:14px"><h2>Fill in what’s missing</h2><p>Looks up covers, ISBNs, publishers, page counts, first published years, genres and series numbers for any book missing them. It only fills blanks.</p><button type="button" class="btn go" id="misGo" hidden></button><p id="fillMsg" role="status" style="font-weight:700" hidden></p><details id="misBox" hidden><summary id="misSum" style="font-weight:700;min-height:44px;cursor:pointer"></summary><div id="misList" style="display:grid;gap:4px"></div></details></div>
   <button type="button" class="btn" id="setNow" hidden>Update from the Sheet now</button>
   <button type="button" class="txt err" id="setOff" hidden>Disconnect this device</button>
 </section>
@@ -881,7 +878,7 @@ function drawAbout(){const b=about,t=tag(b);$('abTop').innerHTML=`${mine(b)?.sta
   const same2=books.filter(x=>!LATER(x.status)&&same(x.title)===same(b.title)&&(!b.author||!x.author||same(x.author).includes(lastName(b.author)))).sort(byEnd);$('abRev').innerHTML=same2.map(myReview).join('');$('abRev').hidden=!same2.length;
   $('abDesc').textContent=b.desc==null?'Looking for a description…':b.desc||'No description found for this one.';$('abAdd').textContent=t?'Add it again as a reread':'Add to my books';$('abAuth').hidden=!b.author;$('abAuth').textContent='More by '+(b.author||'').split(',')[0]}
 /* your own stars, dates, tags and review, for the Library and Explore book pages */
-function myReview(b){const d=span(b.started,b.finished),w=[b.started&&b.finished?`${nice(b.started)} to ${nice(b.finished)}`:b.finished?'Finished '+nice(b.finished):LATER(b.status)?'':'Not sure when you read this',d?plural(d,'day'):''].filter(Boolean).join(', '),tg=[...arr(b.types),...arr(b.period).filter(x=>x!=='Other'),...arr(b.sport),...arr(b.tropes)];
+function myReview(b){const d=span(b.started,b.finished),w=[b.started&&b.finished?`${nice(b.started)} to ${nice(b.finished)}`:b.finished?'Finished '+nice(b.finished):'',d?plural(d,'day'):''].filter(Boolean).join(', '),tg=[...arr(b.types),...arr(b.period).filter(x=>x!=='Other'),...arr(b.sport),...arr(b.tropes)];
   return`<div class="card myrev"><h2>Your review</h2>${b.names?`<b style="font-size:18px">${esc(b.names)}</b>`:''}${b.status==='Did not finish'?'<b>You didn’t finish this one</b>':''}${b.rating!=null?`<div style="display:flex;align-items:center;gap:10px">${stars(b.rating,24)}<b>${+b.rating}</b></div>`:''}${peppers(b.spice,22)}${w?`<span class="soft">${w}</span>`:''}<p>${b.review&&LATER(b.status)?'<span class="soft">There’s a review saved for this one. It shows when you finish the book.</span>':b.review?esc(b.review):'<span class="soft">You haven’t written a review yet.</span>'}</p>${b.recommend?`<span class="soft">Would recommend: ${esc(b.recommend)}</span>`:''}${tg.length?`<div class="tgs">${tg.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}</div>`}
 let viewing=null;
 function drawView(){const b=viewing;$('vTop').innerHTML=`${cover(b,150,-3)}<h2>${esc(b.title)}</h2><span>${[b.author,b.series?b.series+(b.seriesNo?', number '+b.seriesNo:''):'',[b.genre,b.pages?b.pages+' pages':''].filter(Boolean).join(', ')].filter(Boolean).map(esc).join('<br>')}</span>`;$('vRev').innerHTML=myReview(b)}
@@ -918,8 +915,8 @@ function drawLib(){
   $('quick').innerHTML=[['read','Read'],['own',`I own (${books.filter(isOwn).length})`],['tbr',`Physical TBR (${books.filter(isTbr).length})`],['ser','By series']].map(([k,n])=>`<button type="button" data-q="${k}" aria-pressed="${k===quick}">${n}</button>`).join('')+`<button type="button" data-q="more" aria-expanded="${moreOn||nf>0}">Filter${nf?` (${nf})`:''} ${moreOn||nf?'▴':'▾'}</button>`;$('more2').hidden=!(moreOn||nf);$('clearF').hidden=!nf;
   const has=b=>{if(quick==='tbr'&&!isTbr(b)||quick==='own'&&!isOwn(b)||quick==='ser'&&!b.series)return false;if(st&&(st==='open'?!LATER(b.status):b.status!==st))return false;if(so&&b.source!==so)return false;if(f&&![].concat(b[fk]||[]).includes(fv))return false;if(!q)return true;const t=same([b.title,b.author,b.series,b.genre,b.subgenre,b.fiction,b.names,...b.period,...b.types,...b.sport,...b.tropes].join(' '));return q.split(' ').every(w=>t.includes(w))};
   const l=(on?books.filter(has):past.filter(b=>libYear==='all'||yOf(b)===libYear)).sort(LSORT[$('lsort').value]||byEnd),nowR=l.filter(b=>b.status==='Reading'),todo=l.filter(b=>b.status==='Not started'),read=l.filter(b=>b.status==='Finished'),quit=l.filter(b=>b.status==='Did not finish'),n=plural(read.length,'book');
-  $('lh').textContent=!q&&!nf&&quick==='tbr'?`${plural(l.length,'book')} on your physical TBR`:!q&&!nf&&quick==='own'?`You own ${plural(l.length,'print book')}`:!q&&!nf&&quick==='ser'?plural(new Set(l.map(b=>strip(b.series))).size,'series').replace(/seriess$/,'series'):on?plural(l.length,'book')+(l.length===1?' matches':' match'):libYear===now?`You’ve read ${n} this year`:libYear==='all'?`You’ve read ${n} in all`:libYear==='none'?`${n} read, not sure when`:`You read ${n} in ${libYear}`;
-  $('years').innerHTML=on?'':ys.length>1?ys.map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===libYear}">${y==='none'?'Not sure when':y==='all'?'All':y}</button>`).join(''):'';
+  $('lh').textContent=!q&&!nf&&quick==='tbr'?`${plural(l.length,'book')} on your physical TBR`:!q&&!nf&&quick==='own'?`You own ${plural(l.length,'print book')}`:!q&&!nf&&quick==='ser'?plural(new Set(l.map(b=>strip(b.series))).size,'series').replace(/seriess$/,'series'):on?plural(l.length,'book')+(l.length===1?' matches':' match'):libYear===now?`You’ve read ${n} this year`:libYear==='all'?`You’ve read ${n} in all`:libYear==='none'?plural(l.length,'earlier read'):`You read ${n} in ${libYear}`;
+  $('years').innerHTML=on?'':ys.length>1?ys.map(y=>`<button type="button" data-y="${y}" aria-pressed="${y===libYear}">${y==='none'?'Earlier reads':y==='all'?'All':y}</button>`).join(''):'';
   $('views').hidden=$('sortBox').hidden=!l.length;document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
   const grid=x=>view==='covers'?`<div class="row3">${x.map((b,i)=>`<button type="button" class="open" data-open="${esc(b.id)}" aria-label="${esc(b.title)}">${cover(b,92,[-2,1,-1,2,-2,1,-1,2,-2][i%9])}${quick==='ser'?`<span class="no">${b.seriesNo?'Book '+esc(b.seriesNo):'No number'}</span><span class="no soft">${b.status}</span>`:''}${stars(b.rating,15)}${peppers(b.spice,16)}</button>`).join('')}</div>`
     :`<div class="list" style="gap:10px">${x.map(b=>{const d=span(b.started,b.finished);return`<button type="button" class="card li" data-open="${esc(b.id)}">${cover(b,46,0)}<span><b>${esc(b.title)}</b><span>${esc(b.author)}</span>${b.series?`<span class="soft">${esc(b.series)}${b.seriesNo?' '+esc(b.seriesNo):''}</span>`:''}${stars(b.rating,15)}${peppers(b.spice,16)}<span class="soft">${[b.finished?nice(b.finished):'',d?plural(d,'day'):''].filter(Boolean).join(', ')}</span>${b.review?`<span class="snip">${esc(b.review)}</span>`:''}</span></button>`}).join('')}</div>`;
@@ -946,25 +943,21 @@ async function giveFile(txt,name,type,el){const say=t=>{$(el).textContent=t;$(el
 const dmy=()=>today().split('-').reverse().join('-');$('expGo').onclick=()=>giveFile(tableCsv(),`book-details-${dmy()}.csv`,'text/csv','expMsg');
 $('rvGo').onclick=()=>giveFile(JSON.stringify({kind:'book-reviews',books:books.filter(b=>b.genre==='Romance'||arr(b.types).length).map(b=>({id:b.id,title:b.title,author:b.author,series:b.series||'',status:b.status,names:b.names||'',types:arr(b.types),period:arr(b.period),tropes:arr(b.tropes),review:b.review||''}))},null,1),`book-reviews-${dmy()}.json`,'application/json','rvMsg');
 /* ---------- corrections: a file of suggested fixes, shown before and after, applied only when you say so ---------- */
-let fixes=[];const FIXABLE={title:'Title',author:'Author',isbn:'ISBN',format:'Format',genre:'Genre',fiction:'Type',series:'Series',seriesNo:'Series number',origYear:'First published',pubDate:'Edition date',publisher:'Publisher',pages:'Pages',types:'Romance type',period:'Time period',sport:'Sport',tropes:'Tropes',names:'Characters',review:'Review'};
+let fixes=[];const FIXABLE={title:'Title',author:'Author',isbn:'ISBN',format:'Format',genre:'Genre',fiction:'Type',series:'Series',seriesNo:'Series number',origYear:'First published',pubDate:'Edition date',publisher:'Publisher',pages:'Pages',types:'Romance type',period:'Time period',sport:'Sport',tropes:'Tropes',names:'Characters',review:'Review',spice:'Spice level'};
 const flat2=v=>Array.isArray(v)?v.join(', '):String(v??'');
 $('fixGo').onclick=()=>$('fixFile').click();
 $('fixFile').onchange=async()=>{const f=$('fixFile').files[0],say=t=>{$('fixMsg').textContent=t;$('fixMsg').hidden=!t};$('fixFile').value='';if(!f)return;say('');let d;try{d=JSON.parse(await f.text())}catch{return say('That file couldn’t be read. Pick one of the files from Claude.')}
   if(arr(d?.books).length)return showNew(d);
   $('fixH').textContent='Check these changes';$('fixP').textContent=FIXP;$('newBox').hidden=true;
   fixes=[];for(const x of arr(d?.fixes)){const b=books.find(b=>b.id===x?.id);if(!b)continue;const set={},want={...(x.set||{})};
-    for(const k in x.fill||{})if(FIXABLE[k]&&!flat2(b[k]))want[k]=x.fill[k]; /* only where you've left it blank */
+    for(const k in x.fill||{})if(FIXABLE[k]&&(k==='spice'?!+b[k]:!flat2(b[k])))want[k]=x.fill[k]; /* only where you've left it blank */
     for(const k in x.add||{})if(k in TAGS)want[k]=[...new Set([...arr(b[k]),...arr(x.add[k]).map(String)])]; /* keeps every tag you already have */
-    for(const k in want)if(FIXABLE[k]&&flat2(want[k])!==flat2(b[k]))set[k]=k in TAGS?arr(want[k]).map(String):String(want[k]);if(Object.keys(set).length)fixes.push({id:b.id,title:b.title,set,why:str(x.why)})}
+    for(const k in want)if(FIXABLE[k]&&flat2(want[k])!==flat2(b[k]))set[k]=k in TAGS?arr(want[k]).map(String):k==='spice'?Math.min(5,Math.max(0,+want[k]||0)):String(want[k]);if(Object.keys(set).length)fixes.push({id:b.id,title:b.title,set,why:str(x.why)})}
   if(!fixes.length)return say('Nothing to change. Your books already match that file.');
   $('fixes').innerHTML=fixes.map((x,i)=>{const b=books.find(b=>b.id===x.id);return`<label class="card fix"><input type="checkbox" checked data-fix="${i}"><span class="stack" style="gap:4px"><b>${esc(x.title)}</b>${Object.keys(x.set).map(k=>`<span>${FIXABLE[k]}: ${flat2(b[k])&&!(k in TAGS&&arr(b[k]).every(v=>x.set[k].includes(v)))?`<s>${esc(flat2(b[k]))}</s> `:''}<b>${esc(flat2(x.set[k]))||'blank'}</b></span>`).join('')}${x.why?`<span class="soft">${esc(x.why)}</span>`:''}</span></label>`}).join('');countFix();show('fix')};
 const FIXP=$('fixP').textContent;
-$('dtGo').onclick=()=>{fixes=books.filter(b=>!LATER(b.status)&&(b.started||b.finished)).sort(byEnd).map(b=>({id:b.id,title:b.title,set:{started:'',finished:''},dates:b}));if(!fixes.length)return $('dtGo').textContent='No dates to clear';
-  $('fixH').textContent='Clear made-up dates';$('fixP').textContent='Tick the books whose dates you made up. Their dates get erased, and nothing else about them changes.';$('newBox').hidden=true;let last='',n=0;
-  $('fixes').innerHTML=fixes.map((f,i)=>{const b=f.dates,y=(b.finished||b.started).slice(0,4),d=span(b.started,b.finished),h=y!==last?`<div class="stack" style="gap:6px"><h2>${y}</h2><button type="button" class="txt" data-grp="${++n}" style="justify-self:start;padding:0;min-height:36px">Tick all of these</button></div>`:'';last=y;
-    return h+`<label class="card fix"><input type="checkbox" data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(b.title)}</b><span>${[b.started&&b.finished?`${nice(b.started)} to ${nice(b.finished)}`:b.finished?'Finished '+nice(b.finished):'Started '+nice(b.started),d?plural(d,'day'):''].filter(Boolean).join(', ')}</span></span></label>`}).join('');countFix();show('fix')};
 /* ---------- adding a list of new books, with the same tick boxes ---------- */
-const NEWOK=['title','author','origYear','series','seriesNo','names','genre','fiction','format','source'];
+const NEWOK=['title','author','origYear','series','seriesNo','names','genre','fiction','format','source','isbn','publisher','pages','pubDate','review'];
 function showNew(d){const have=x=>books.some(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));
   fixes=arr(d.books).filter(x=>str(x?.title)&&str(x.author)&&!have(x)).map(x=>({add:x,title:x.title}));
   if(!fixes.length){$('fixMsg').textContent='You already have every book in that file.';$('fixMsg').hidden=false;return}
@@ -988,8 +981,8 @@ async function missingFor(b){const set={},take=(c,ks)=>{if(c)for(const k of ks)i
   return set}
 let filling=false;const fillQ=()=>LS.get('fill.v1')||[];
 function fillNote(){const n=fillQ().length,l=books.filter(b=>lacks(b).length),d=LS.get('filled.v1');$('misGo').hidden=!!n||!l.length;$('misGo').textContent=`Look up details for ${plural(l.length,'book')}`;
-  $('fillMsg').textContent=n?`Looking things up. ${plural(n,'book')} to go. You can keep using the app, just leave it open.`:d?`Done. Filled in ${plural(d.n,'detail')} on ${plural(d.b,'book')}.`:l.length?'':'Nothing is missing.';$('fillMsg').hidden=!$('fillMsg').textContent;
-  $('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button>`).join('')}
+  $('fillMsg').textContent=n?`Looking things up. ${plural(n,'book')} to go. You can keep using the app, just leave it open.`:d?`Done. Filled in ${plural(d.n,'detail')} on ${plural(d.b,'book')}.`:'';$('fillMsg').hidden=!$('fillMsg').textContent;
+  $('misCard').hidden=!n&&!l.length&&!d;$('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button>`).join('')}
 $('misGo').onclick=()=>{LS.del('filled.v1');LS.set('fill.v1',books.filter(b=>lacks(b).length).map(b=>b.id));fillNote();fillIn()};
 async function fillIn(){if(filling)return;filling=true;let bad=0,alive=false;const tries={};
   while(fillQ().length&&navigator.onLine!==false&&bad<4){const id=fillQ()[0],b=(await store.all()).find(x=>x.id===id);fillNote();
@@ -1002,13 +995,13 @@ async function fillIn(){if(filling)return;filling=true;let bad=0,alive=false;con
     LS.set('fill.v1',fillQ().filter(x=>x!==id))}
   filling=false;fillNote();if(fillQ().length&&bad>3)$('fillMsg').textContent=`The book catalogs stopped answering. ${plural(fillQ().length,'book')} to go. It’ll pick up again the next time you open the app.`}
 addEventListener('online',()=>fillIn());setTimeout(()=>{fillNote();fillIn()},2500);
-const picked=()=>[...document.querySelectorAll('[data-fix]')].filter(c=>c.checked).map(c=>fixes[c.dataset.fix]),countFix=()=>{const n=picked().length;$('fixYes').textContent=fixes[0]?.dates?`Clear dates for ${plural(n,'book')}`:`${fixes[0]?.add?'Add':'Change'} ${plural(n,'book')}`;$('fixYes').disabled=!n};
+const picked=()=>[...document.querySelectorAll('[data-fix]')].filter(c=>c.checked).map(c=>fixes[c.dataset.fix]),countFix=()=>{const n=picked().length;$('fixYes').textContent=`${fixes[0]?.add?'Add':'Change'} ${plural(n,'book')}`;$('fixYes').disabled=!n};
 $('fixes').onchange=countFix;$('fixNo').onclick=()=>{fixes=[];show('set')};
 $('fixYes').onclick=async()=>{const l=picked();$('fixYes').disabled=true;
-  if(l[0]?.add){try{const ids=[],t0=Date.now();for(const[i,{add:x}]of l.entries()){const b={id:(t0+i).toString(36)+Math.random().toString(36).slice(2,7),created:t0+i,status:$('newSt').value};for(const k of NEWOK)if(x[k]!=null)b[k]=String(x[k]);for(const k in TAGS)b[k]=arr(x[k]).map(String);await store.put(b);ids.push(b.id)}
+  if(l[0]?.add){try{const ids=[],t0=Date.now();for(const[i,{add:x}]of l.entries()){const b={id:(t0+i).toString(36)+Math.random().toString(36).slice(2,7),created:t0+i,status:$('newSt').value};for(const k of NEWOK)if(x[k]!=null)b[k]=String(x[k]);if(+x.spice)b.spice=Math.min(5,+x.spice);for(const k in TAGS)b[k]=arr(x[k]).map(String);await store.put(b);ids.push(b.id)}
       books=await store.all();LS.set('fill.v1',[...fillQ(),...ids]);fixes=[];show('set');$('fixMsg').textContent=`Done. ${plural(l.length,'book')} added.`;$('fixMsg').hidden=false;$('fixMsg').scrollIntoView({block:'center'});fillIn()}catch{$('fixYes').disabled=false}return}
   try{for(const x of l){const b=(await store.all()).find(b=>b.id===x.id);if(b)await store.put({...b,...x.set})}books=await store.all();fixes=[];show('set');$('fixMsg').textContent=`Done. ${plural(l.length,'book')} updated.`;$('fixMsg').hidden=false}catch{$('fixYes').disabled=false}};
-function drawSet(){$('rvMsg').hidden=true;$('dtGo').textContent='Clear made-up dates';$('fixMsg').hidden=true;fillNote();$('expMsg').hidden=true;$('expGo').textContent=`Export ${plural(books.length,'book')}`;$('expGo').disabled=!books.length;const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
+function drawSet(){$('conBox').open=!cfg()||!!trouble&&trouble!=='old';$('rvMsg').hidden=true;$('fixMsg').hidden=true;fillNote();$('expMsg').hidden=true;$('expGo').textContent=`Export ${plural(books.length,'book')}`;$('expGo').disabled=!books.length;const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
   $('setGo').textContent=c?'Save changes':n?`Connect and send my ${plural(n,'book')}`:'Connect';$('setFresh').hidden=!!c||!n;
   $('setNow').hidden=$('setOff').hidden=!c;$('setOff').textContent='Disconnect this device';if(!$('gbKey').value)$('gbKey').value=gkey();if(c&&!$('shUrl').value){$('shUrl').value=c.url;$('shPw').value=c.pw}}
 async function connect(fresh){
