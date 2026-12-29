@@ -199,7 +199,7 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
 <section class="page" id="p-fix" hidden>
   <h1 id="fixH">Check these changes</h1>
   <p id="fixP">Untick anything you don’t want. Nothing changes until you tap the button at the bottom.</p>
-  <div class="card" id="newBox" style="display:grid;gap:12px" hidden><div><label for="newSt">Add the ticked books as</label><select id="newSt"><option>Finished</option><option>Not started</option></select></div><p class="soft">To split them up, tick the ones you’ve read and add those. Then load the file again for the rest. It skips books you already have.</p></div>
+  <div class="card" id="newBox" style="display:grid;gap:12px" hidden><div><label for="newSt">Add the ticked books as</label><select id="newSt"><option>Finished</option><option>Not started</option></select></div><div class="g" id="newKind" hidden><div><label for="newFmt">Format</label><select id="newFmt"><option value="">Choose</option><option>Print</option><option>Ebook</option><option>Audiobook</option></select></div><div><label for="newSrc">Got it from</label><select id="newSrc"><option value="">Choose</option><option>Bought</option><option>Library</option><option>Borrowed</option><option>Gift</option></select></div></div><p class="soft">To split them up, tick the ones you’ve read and add those. Then load the file again for the rest. Books you already have only get their blanks filled.</p></div>
   <div class="list" id="fixes"></div>
   <div class="stack"><button type="button" class="btn go" id="fixYes"></button><button type="button" class="btn" id="fixNo">Cancel</button></div>
 </section>
@@ -958,12 +958,22 @@ $('fixFile').onchange=async()=>{const f=$('fixFile').files[0],say=t=>{$('fixMsg'
 const FIXP=$('fixP').textContent;
 /* ---------- adding a list of new books, with the same tick boxes ---------- */
 const NEWOK=['title','author','origYear','series','seriesNo','names','genre','fiction','format','source','isbn','publisher','pages','pubDate','review'];
-function showNew(d){const have=x=>books.some(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));
-  fixes=arr(d.books).filter(x=>str(x?.title)&&str(x.author)&&!have(x)).map(x=>({add:x,title:x.title}));
-  if(!fixes.length){$('fixMsg').textContent='You already have every book in that file.';$('fixMsg').hidden=false;return}
-  $('fixH').textContent='Books to add';$('fixP').textContent=FIXP;$('newBox').hidden=false;let last='',n=0;
-  $('fixes').innerHTML=fixes.map((f,i)=>{const x=f.add,g=str(x.group)||x.author,h=g!==last?`<div class="stack" style="gap:6px"><h2>${esc(g)}</h2><button type="button" class="txt" data-grp="${++n}" style="justify-self:start;padding:0;min-height:36px">Untick all of these</button></div>`:'';last=g;
-    return h+`<label class="card fix"><input type="checkbox" ${x.maybe?'':'checked'} data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(x.title)}</b><span>${[x.origYear,x.series?x.series+(x.seriesNo?' '+x.seriesNo:''):'',x.names].filter(Boolean).map(esc).join(' · ')}</span><span class="soft">${[...arr(x.period),...arr(x.types).filter(t=>t!=='Historical'),...arr(x.tropes)].map(esc).join(', ')}</span>${x.why?`<span class="soft">${esc(x.why)}</span>`:''}</span></label>`}).join('');countFix();show('fix')}
+/* an ISBN from a file is used only for the kind of copy it belongs to */
+const fileIsbn=(x,f)=>str(x.isbn)||str(x.isbns?.[f]);
+function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));let up=[],nw=[];
+  for(const x of arr(d.books)){if(!str(x?.title)||!str(x.author))continue;const b=own(x);if(!b){nw.push({add:x,title:x.title});continue}
+    /* already yours: blanks get filled and tags get added, nothing you wrote changes */
+    const set={};for(const k of NEWOK)if(FIXABLE[k]&&k!=='isbn'&&k!=='title'&&k!=='author'&&k!=='format'&&x[k]!=null&&String(x[k])&&!flat2(b[k]))set[k]=String(x[k]);
+    const n=fileIsbn(x,b.format);if(n&&!b.isbn)set.isbn=n;if(+x.spice&&!+b.spice)set.spice=Math.min(5,+x.spice);
+    for(const k in TAGS){const all=[...new Set([...arr(b[k]),...(k==='period'&&arr(b[k]).length?[]:arr(x[k]).map(String))])];if(all.length>arr(b[k]).length)set[k]=all}
+    if(Object.keys(set).length)up.push({id:b.id,title:b.title,set})}
+  fixes=[...up,...nw];
+  if(!fixes.length){$('fixMsg').textContent='You already have every book in that file, with nothing left to fill in.';$('fixMsg').hidden=false;return}
+  $('fixH').textContent=nw.length?'Books to add':'Check these changes';$('fixP').textContent=FIXP;$('newBox').hidden=!nw.length;$('newKind').hidden=!nw.some(f=>!f.add.format);$('newFmt').value=$('newSrc').value='';let last='',n=0;
+  const head=g=>g===last?'':(last=g,`<div class="stack" style="gap:6px"><h2>${esc(g)}</h2><button type="button" class="txt" data-grp="${++n}" style="justify-self:start;padding:0;min-height:36px">Untick all of these</button></div>`);
+  $('fixes').innerHTML=fixes.map((f,i)=>{if(!f.add)return head('Already in your library')+`<label class="card fix"><input type="checkbox" checked data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(f.title)}</b>${Object.keys(f.set).map(k=>`<span>${FIXABLE[k]}: <b>${esc(flat2(f.set[k]))}</b></span>`).join('')}</span></label>`;
+    const x=f.add,h=head(str(x.group)||x.author);
+    return h+`<label class="card fix"><input type="checkbox" ${x.maybe?'':'checked'} data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(x.title)}</b><span>${[x.origYear,x.series?x.series+(x.seriesNo?' '+x.seriesNo:''):'',x.names].filter(Boolean).map(esc).join(' · ')}</span><span class="soft">${[...arr(x.period),...arr(x.types).filter(t=>t!=='Historical'),...arr(x.tropes)].map(esc).join(', ')}${+x.spice?`. Spice ${+x.spice}`:''}</span>${x.review?`<span>${esc(x.review)}</span>`:''}${x.why?`<span class="soft">${esc(x.why)}</span>`:''}</span></label>`}).join('');countFix();show('fix')}
 $('fixes').addEventListener('click',e=>{const g=e.target.dataset.grp;if(!g)return;const l=[...document.querySelectorAll(`[data-g="${g}"]`)],on=!l.some(c=>c.checked);l.forEach(c=>c.checked=on);e.target.textContent=on?'Untick all of these':'Tick all of these';countFix()});
 /* fills in blank details, a few seconds a book. It never changes anything already filled in, and picks up where it left off if the app closes. */
 const lacks=b=>[['cover','Cover'],['isbn','ISBN'],['publisher','Publisher'],['pages','Pages'],['origYear','First published'],['genre','Genre']].filter(([k])=>!b[k]).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
@@ -995,11 +1005,12 @@ async function fillIn(){if(filling)return;filling=true;let bad=0,alive=false;con
     LS.set('fill.v1',fillQ().filter(x=>x!==id))}
   filling=false;fillNote();if(fillQ().length&&bad>3)$('fillMsg').textContent=`The book catalogs stopped answering. ${plural(fillQ().length,'book')} to go. It’ll pick up again the next time you open the app.`}
 addEventListener('online',()=>fillIn());setTimeout(()=>{fillNote();fillIn()},2500);
-const picked=()=>[...document.querySelectorAll('[data-fix]')].filter(c=>c.checked).map(c=>fixes[c.dataset.fix]),countFix=()=>{const n=picked().length;$('fixYes').textContent=`${fixes[0]?.add?'Add':'Change'} ${plural(n,'book')}`;$('fixYes').disabled=!n};
+const picked=()=>[...document.querySelectorAll('[data-fix]')].filter(c=>c.checked).map(c=>fixes[c.dataset.fix]),countFix=()=>{const n=picked().length;$('fixYes').textContent=`${fixes.some(f=>f.add)?fixes.some(f=>!f.add)?'Save':'Add':'Change'} ${plural(n,'book')}`;$('fixYes').disabled=!n};
 $('fixes').onchange=countFix;$('fixNo').onclick=()=>{fixes=[];show('set')};
 $('fixYes').onclick=async()=>{const l=picked();$('fixYes').disabled=true;
-  if(l[0]?.add){try{const ids=[],t0=Date.now();for(const[i,{add:x}]of l.entries()){const b={id:(t0+i).toString(36)+Math.random().toString(36).slice(2,7),created:t0+i,status:$('newSt').value};for(const k of NEWOK)if(x[k]!=null)b[k]=String(x[k]);if(+x.spice)b.spice=Math.min(5,+x.spice);for(const k in TAGS)b[k]=arr(x[k]).map(String);await store.put(b);ids.push(b.id)}
-      books=await store.all();LS.set('fill.v1',[...fillQ(),...ids]);fixes=[];show('set');$('fixMsg').textContent=`Done. ${plural(l.length,'book')} added.`;$('fixMsg').hidden=false;$('fixMsg').scrollIntoView({block:'center'});fillIn()}catch{$('fixYes').disabled=false}return}
+  if(l.some(f=>f.add)){try{const ids=[],t0=Date.now(),old=l.filter(f=>!f.add);for(const x of old){const b=(await store.all()).find(b=>b.id===x.id);if(b)await store.put({...b,...x.set})}
+      for(const[i,{add:x}]of l.filter(f=>f.add).entries()){const b={id:(t0+i).toString(36)+Math.random().toString(36).slice(2,7),created:t0+i,status:$('newSt').value};for(const k of NEWOK)if(x[k]!=null)b[k]=String(x[k]);b.format=b.format||$('newFmt').value;b.source=b.source||$('newSrc').value;b.isbn=fileIsbn(x,b.format);if(+x.spice)b.spice=Math.min(5,+x.spice);for(const k in TAGS)b[k]=arr(x[k]).map(String);await store.put(b);ids.push(b.id)}
+      books=await store.all();LS.set('fill.v1',[...fillQ(),...ids]);fixes=[];show('set');$('fixMsg').textContent=`Done. ${plural(ids.length,'book')} added${old.length?` and ${old.length} filled in`:''}.`;$('fixMsg').hidden=false;$('fixMsg').scrollIntoView({block:'center'});fillIn()}catch{$('fixYes').disabled=false}return}
   try{for(const x of l){const b=(await store.all()).find(b=>b.id===x.id);if(b)await store.put({...b,...x.set})}books=await store.all();fixes=[];show('set');$('fixMsg').textContent=`Done. ${plural(l.length,'book')} updated.`;$('fixMsg').hidden=false}catch{$('fixYes').disabled=false}};
 function drawSet(){$('conBox').open=!cfg()||!!trouble&&trouble!=='old';$('rvMsg').hidden=true;$('fixMsg').hidden=true;fillNote();$('expMsg').hidden=true;$('expGo').textContent=`Export ${plural(books.length,'book')}`;$('expGo').disabled=!books.length;const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
   $('setGo').textContent=c?'Save changes':n?`Connect and send my ${plural(n,'book')}`:'Connect';$('setFresh').hidden=!!c||!n;
