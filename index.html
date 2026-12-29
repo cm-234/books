@@ -107,6 +107,7 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
   <div id="cam"><video id="vid" playsinline muted autoplay></video><div id="aim" aria-hidden="true"></div></div>
   <p id="scMsg" role="status" style="font-weight:700"></p>
   <button type="button" class="btn" id="snap">Take a photo instead</button><input type="file" id="shot" accept="image/*" capture="environment" hidden>
+  <button type="button" class="btn" id="scAgain" hidden>Restart the camera</button>
   <button type="button" class="btn" id="scStop">Cancel</button>
 </section>
 <section class="page" id="p-sure" hidden>
@@ -204,6 +205,10 @@ label,.lab{display:block;font-weight:700;margin-bottom:5px}
     <p id="gbMsg" role="status"></p>
     <button class="btn go" id="gbGo">Save key</button>
   </form>
+  <div class="card" style="display:grid;gap:14px"><h2>Check your book details</h2>
+    <p>Makes a table of every book’s details and tags, with a column listing what’s missing. Your ratings, reviews, spice levels, recommendations and reading dates are left out.</p>
+    <p id="expMsg" role="status" class="soft" hidden></p>
+    <button type="button" class="btn go" id="expGo"></button></div>
   <button type="button" class="btn" id="setNow" hidden>Update from the Sheet now</button>
   <button type="button" class="txt err" id="setOff" hidden>Disconnect this device</button>
 </section>
@@ -474,19 +479,32 @@ async function scan(){
   show('scan');const me=scanNo,on=()=>me===scanNo&&page==='scan';$('cam').hidden=false;$('scMsg').className='';$('scMsg').textContent='Starting the camera…';
   let Z;try{Z=await loadZx()}catch{if(on()){$('cam').hidden=true;$('snap').hidden=true;$('scMsg').className='err';$('scMsg').textContent='The scanner didn’t load. Check that scanner.js is in your GitHub folder, or type the ISBN.'}return}
   $('snap').hidden=false;if(!on())return;
-  try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('none');
-    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-    if(!on())return s.getTracks().forEach(t=>t.stop());stream=s;$('vid').srcObject=s;await $('vid').play().catch(()=>{})}
-  catch(e){if(!on())return;$('cam').hidden=true;$('scMsg').className='err';$('scMsg').textContent=e?.name==='NotAllowedError'?'The camera is blocked. Allow it when your phone asks, or take a photo instead.':'The camera isn’t available here. Take a photo instead, or type the ISBN.';return}
+  /* iPhones sometimes hand over a camera that never starts, mostly in home-screen apps. So: a time limit on every step,
+     a second try with plainer settings, and a message with a short code if it still won't go. */
+  const v=$('vid'),limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Object.assign(new Error('slow'),{name:'Slow'})),ms))]),nap=ms=>new Promise(f=>setTimeout(f,ms));
+  $('scAgain').hidden=true;let why='';
+  const start=async want=>{let late=false;const ask=navigator.mediaDevices.getUserMedia({audio:false,video:want}).then(s=>{if(late||!on())s.getTracks().forEach(t=>t.stop());return s});
+    let s;try{s=await limit(ask,20000)}catch(e){late=true;ask.catch(()=>{});throw e}
+    if(!on())return false;stream=s;v.srcObject=s;v.play().catch(()=>{});
+    for(let k=0;k<25&&on();k++){if(v.videoWidth&&v.readyState>=2&&!v.paused&&v.currentTime>0)return true;if(k%5===4)v.play().catch(()=>{});await nap(160)}
+    s.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;throw Object.assign(new Error('blank'),{name:'Blank'})};
+  if(!navigator.mediaDevices?.getUserMedia)why='None';
+  else for(const want of[{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},{facingMode:'environment'}]){
+    try{await start(want);why='';break}catch(e){why=e?.name||'Unknown';if(!on())return;if(why==='NotAllowedError')break;await nap(300)}}
+  if(!on())return;
+  if(why){$('cam').hidden=true;$('scAgain').hidden=why==='None';$('scMsg').className='err';$('scMsg').textContent=why==='NotAllowedError'?'The camera is blocked. Allow it when your phone asks, or take a photo instead.':`The camera didn’t start. Tap Restart the camera, or take a photo instead. (Code: ${why})`;return}
   $('scMsg').textContent='Hold the barcode on the back cover inside the box, about 6 inches away.';
-  const v=$('vid'),c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let last='',turn=0,t0=Date.now();
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let last='',turn=0,t0=Date.now(),seen=-1,moved=Date.now();
   while(on()){
-    if(v.videoWidth&&!v.paused){const wide=turn++%3!==2,vw=v.videoWidth,vh=v.videoHeight,w=wide?vw:Math.min(vw,vh)*.8,h=wide?vh*.6:Math.min(vw,vh)*.8,k=Math.min(1,(wide?1280:900)/w);
+    /* picture frozen for 4 seconds: start over */
+    if(v.currentTime!==seen){seen=v.currentTime;moved=Date.now()}else if(Date.now()-moved>4000){stopCam();return scan()}
+    if(v.paused)v.play().catch(()=>{});
+    if(v.videoWidth&&!v.paused){const pass=turn++%3,vw=v.videoWidth,vh=v.videoHeight,m=Math.min(vw,vh),w=pass===0?vw:pass===1?m*.9:m*.55,h=pass===0?vh*.6:pass===1?m*.6:m*.4,k=Math.min(1,(pass===0?1280:1000)/w);
       c.width=w*k;c.height=h*k;x.drawImage(v,(vw-w)/2,(vh-h)/2,w,h,0,0,c.width,c.height);const n=decode(Z,c);
       if(n){if(isBook(n)){if(n===last)return found(n);last=n}else{$('scMsg').className='err';$('scMsg').textContent=NOTBOOK;t0=Date.now()}}
       else if(Date.now()-t0>12000){t0=Date.now();$('scMsg').className='';$('scMsg').textContent='Not reading yet. Move back a little, avoid glare, or take a photo instead.'}}
     await new Promise(f=>setTimeout(f,90))}}
-$('scStop').onclick=()=>show('find');$('snap').onclick=()=>$('shot').click();
+$('scAgain').onclick=()=>{stopCam();scan()};$('scStop').onclick=()=>show('find');$('snap').onclick=()=>$('shot').click();
 $('shot').onchange=async()=>{const f=$('shot').files[0];$('shot').value='';if(!f)return;$('scMsg').className='';$('scMsg').textContent='Reading the photo…';
   const url=URL.createObjectURL(f),im=new Image;let n='',other='';
   try{const Z=await loadZx();im.src=url;await im.decode();
@@ -746,7 +764,17 @@ $('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;try{LS.set
 
 /* ---------- Google Sheet settings ---------- */
 document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>show('set'));
-function drawSet(){const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
+/* ---------- table of book details ----------
+   Only the columns named here go in, so ratings, reviews and dates can't slip through. */
+const EXPORT=[['Title','title'],['Author','author'],['ISBN','isbn'],['Format','format'],['Source','source'],['Status','status'],['Type','fiction'],['Genre','genre'],['Series','series'],['Series number','seriesNo'],['First published','origYear'],['Edition date','pubDate'],['Publisher','publisher'],['Pages','pages'],['Romance type','types'],['Sport','sport'],['Tropes','tropes']];
+const gaps=b=>[['isbn','ISBN'],['format','Format'],['source','Source'],['fiction','Type'],['genre','Genre'],['origYear','First published'],['pubDate','Edition date'],['publisher','Publisher'],['pages','Pages']].filter(([k])=>!b[k]).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
+function tableCsv(){const q=v=>{v=Array.isArray(v)?v.join(', '):String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+  const rows=[...books].sort((a,b)=>(a.author||'').localeCompare(b.author||'')||(a.title||'').localeCompare(b.title||'')).map(b=>[...EXPORT.map(([,k])=>b[k]),gaps(b),(b.lock||[]).length?'Looked up':'By hand',b.id]);
+  return'\ufeff'+[[...EXPORT.map(x=>x[0]),'Missing','Added',"Book ID"],...rows].map(r=>r.map(q).join(',')).join('\r\n')}
+$('expGo').onclick=async()=>{const say=t=>{$('expMsg').textContent=t;$('expMsg').hidden=!t},f=new File([tableCsv()],`book-details-${today().split('-').reverse().join('-')}.csv`,{type:'text/csv'});say('');
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e?.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saved to your downloads.')};
+function drawSet(){$('expMsg').hidden=true;$('expGo').textContent=`Export ${plural(books.length,'book')}`;$('expGo').disabled=!books.length;const c=cfg(),n=books.length;$('setState').textContent=c?$('where').textContent:'Not connected.';
   $('setGo').textContent=c?'Save changes':n?`Connect and send my ${plural(n,'book')}`:'Connect';$('setFresh').hidden=!!c||!n;
   $('setNow').hidden=$('setOff').hidden=!c;$('setOff').textContent='Disconnect this device';if(!$('gbKey').value)$('gbKey').value=gkey();if(c&&!$('shUrl').value){$('shUrl').value=c.url;$('shPw').value=c.pw}}
 async function connect(fresh){
