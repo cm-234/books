@@ -960,15 +960,15 @@ const FIXP=$('fixP').textContent;
 const NEWOK=['title','author','origYear','series','seriesNo','names','genre','fiction','format','source','isbn','publisher','pages','pubDate','review'];
 /* an ISBN from a file is used only for the kind of copy it belongs to */
 const fileIsbn=(x,f)=>str(x.isbn)||str(x.isbns?.[f]);
-function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));let up=[],nw=[];
-  for(const x of arr(d.books)){if(!str(x?.title)||!str(x.author))continue;const b=own(x);if(!b){nw.push({add:x,title:x.title});continue}
+function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&(!b.author||same(b.author).includes(lastName(x.author))));let up=[],nw=[],none=[];
+  for(const x of arr(d.books)){if(!str(x?.title)||!str(x.author))continue;const b=own(x);if(!b){if(!x.onlyUpdate)nw.push({add:x,title:x.title});continue}
     /* already yours: blanks get filled and tags get added, nothing you wrote changes */
     const set={};for(const k of NEWOK)if(FIXABLE[k]&&k!=='isbn'&&k!=='title'&&k!=='author'&&k!=='format'&&x[k]!=null&&String(x[k])&&!flat2(b[k]))set[k]=String(x[k]);
-    const n=fileIsbn(x,b.format);if(n&&!b.isbn)set.isbn=n;if(+x.spice&&!+b.spice)set.spice=Math.min(5,+x.spice);
+    if(x.noIsbn&&!b.isbn&&b.format==='Ebook')none.push(b.id);const n=fileIsbn(x,b.format);if(n&&!b.isbn)set.isbn=n;if(+x.spice&&!+b.spice)set.spice=Math.min(5,+x.spice);
     for(const k in TAGS){const all=[...new Set([...arr(b[k]),...(k==='period'&&arr(b[k]).length?[]:arr(x[k]).map(String))])];if(all.length>arr(b[k]).length)set[k]=all}
     if(Object.keys(set).length)up.push({id:b.id,title:b.title,set})}
-  fixes=[...up,...nw];
-  if(!fixes.length){$('fixMsg').textContent='You already have every book in that file, with nothing left to fill in.';$('fixMsg').hidden=false;return}
+  if(none.length){markNo(none);fillNote()}fixes=[...up,...nw];
+  if(!fixes.length){$('fixMsg').textContent=none.length?`Done. ${plural(none.length,'book')} marked as having no ISBN.`:'You already have every book in that file, with nothing left to fill in.';$('fixMsg').hidden=false;return}
   $('fixH').textContent=nw.length?'Books to add':'Check these changes';$('fixP').textContent=FIXP;$('newBox').hidden=!nw.length;$('newKind').hidden=!nw.some(f=>!f.add.format);$('newFmt').value=$('newSrc').value='';let last='',n=0;
   const head=g=>g===last?'':(last=g,`<div class="stack" style="gap:6px"><h2>${esc(g)}</h2><button type="button" class="txt" data-grp="${++n}" style="justify-self:start;padding:0;min-height:36px">Untick all of these</button></div>`);
   $('fixes').innerHTML=fixes.map((f,i)=>{if(!f.add)return head('Already in your library')+`<label class="card fix"><input type="checkbox" checked data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(f.title)}</b>${Object.keys(f.set).map(k=>`<span>${FIXABLE[k]}: <b>${esc(flat2(f.set[k]))}</b></span>`).join('')}</span></label>`;
@@ -976,7 +976,9 @@ function showNew(d){const own=x=>books.find(b=>plain(b.title)===plain(x.title)&&
     return h+`<label class="card fix"><input type="checkbox" ${x.maybe?'':'checked'} data-fix="${i}" data-g="${n}"><span class="stack" style="gap:4px"><b>${esc(x.title)}</b><span>${[x.origYear,x.series?x.series+(x.seriesNo?' '+x.seriesNo:''):'',x.names].filter(Boolean).map(esc).join(' · ')}</span><span class="soft">${[...arr(x.period),...arr(x.types).filter(t=>t!=='Historical'),...arr(x.tropes)].map(esc).join(', ')}${+x.spice?`. Spice ${+x.spice}`:''}</span>${x.review?`<span>${esc(x.review)}</span>`:''}${x.why?`<span class="soft">${esc(x.why)}</span>`:''}</span></label>`}).join('');countFix();show('fix')}
 $('fixes').addEventListener('click',e=>{const g=e.target.dataset.grp;if(!g)return;const l=[...document.querySelectorAll(`[data-g="${g}"]`)],on=!l.some(c=>c.checked);l.forEach(c=>c.checked=on);e.target.textContent=on?'Untick all of these':'Tick all of these';countFix()});
 /* fills in blank details, a few seconds a book. It never changes anything already filled in, and picks up where it left off if the app closes. */
-const lacks=b=>[['cover','Cover'],['isbn','ISBN'],['publisher','Publisher'],['pages','Pages'],['origYear','First published'],['genre','Genre']].filter(([k])=>!b[k]).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
+/* Kindle-only books never got an ISBN, so you can mark them and the app stops asking */
+const noIsbn=()=>LS.get('noisbn.v1')||[],markNo=ids=>LS.set('noisbn.v1',[...new Set([...noIsbn(),...ids])]);
+const lacks=b=>[['cover','Cover'],['isbn','ISBN'],['publisher','Publisher'],['pages','Pages'],['origYear','First published'],['genre','Genre']].filter(([k])=>!b[k]&&!(k==='isbn'&&noIsbn().includes(b.id))).map(x=>x[1]).concat(b.series&&!b.seriesNo?['Series number']:[]);
 async function missingFor(b){const set={},take=(c,ks)=>{if(c)for(const k of ks)if(c[k]&&!b[k]&&!set[k])set[k]=c[k]},need=k=>!b[k]&&!set[k],P=['publisher','pubDate','pages','cover'],t=splitSeries(b.title||'').title,last=lastName(b.author),go=async f=>{try{await f()}catch{}};
   const n=isbnOf(b.isbn||'');
   /* your own copy first, by its ISBN */
@@ -992,7 +994,8 @@ async function missingFor(b){const set={},take=(c,ks)=>{if(c)for(const k of ks)i
 let filling=false;const fillQ=()=>LS.get('fill.v1')||[];
 function fillNote(){const n=fillQ().length,l=books.filter(b=>lacks(b).length),d=LS.get('filled.v1');$('misGo').hidden=!!n||!l.length;$('misGo').textContent=`Look up details for ${plural(l.length,'book')}`;
   $('fillMsg').textContent=n?`Looking things up. ${plural(n,'book')} to go. You can keep using the app, just leave it open.`:d?`Done. Filled in ${plural(d.n,'detail')} on ${plural(d.b,'book')}.`:'';$('fillMsg').hidden=!$('fillMsg').textContent;
-  $('misCard').hidden=!n&&!l.length&&!d;$('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button>`).join('')}
+  $('misCard').hidden=!n&&!l.length&&!d;$('misBox').hidden=!!n||!d||!l.length;$('misSum').textContent=`Still missing something: ${plural(l.length,'book')}`;$('misList').innerHTML=l.sort((a,b)=>(a.title||'').localeCompare(b.title||'')).map(b=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><button type="button" class="txt" data-open="${esc(b.id)}" style="text-align:left;padding:0;min-height:44px"><b>${esc(b.title)}</b>: ${lacks(b).join(', ')}</button>${b.isbn||noIsbn().includes(b.id)?'':`<button type="button" class="btn" data-noisbn="${esc(b.id)}" aria-label="${esc(b.title)} has no ISBN" style="flex:none;width:auto;padding:0 14px;min-height:44px;font-size:15px">Has none</button>`}</div>`).join('')}
+$('misList').addEventListener('click',e=>{const t=e.target.closest('[data-noisbn]');if(t){markNo([t.dataset.noisbn]);fillNote()}});
 $('misGo').onclick=()=>{LS.del('filled.v1');LS.set('fill.v1',books.filter(b=>lacks(b).length).map(b=>b.id));fillNote();fillIn()};
 async function fillIn(){if(filling)return;filling=true;let bad=0,alive=false;const tries={};
   while(fillQ().length&&navigator.onLine!==false&&bad<4){const id=fillQ()[0],b=(await store.all()).find(x=>x.id===id);fillNote();
@@ -1034,7 +1037,7 @@ $('gbForm').onsubmit=async e=>{e.preventDefault();const k=$('gbKey').value.trim(
 $('setForm').onsubmit=e=>{e.preventDefault();connect(false)};$('setFresh').onclick=()=>connect(true);
 $('setNow').onclick=()=>{$('setState').textContent='Updating…';sync2()};
 $('setOff').onclick=()=>{const n=pend().length;if(!/^Tap again/.test($('setOff').textContent)){$('setOff').textContent=n?`Tap again to disconnect and lose ${plural(n,'unsent change')}`:'Tap again. Your Sheet keeps every book.';return}
-  ['sheet.v1','pending.v1','books.v1','draft.v1','tagwait.v1','fill.v1','filled.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
+  ['sheet.v1','pending.v1','books.v1','draft.v1','tagwait.v1','fill.v1','filled.v1','noisbn.v1'].forEach(LS.del);books=[];trouble='';fetched=false;$('shUrl').value=$('shPw').value='';redraw()};
 
 /* ---------- start ---------- */
 try{navigator.storage?.persist?.().catch(()=>{})}catch{} /* asks the browser not to clear saved books */
